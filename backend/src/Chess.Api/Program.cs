@@ -1,14 +1,19 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Chess.Api.Infrastructure;
 using Chess.Api.Common;
 
-using Chess.Api.Features.Auth; 
+using Chess.Api.Features.Auth;
+using Chess.Api.Features.Challenges; 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)));
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddProblemDetails();
@@ -19,6 +24,7 @@ builder.Services.AddRedis(builder.Configuration);
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<SessionStore>();
+builder.Services.AddScoped<ChallengeService>();
 
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
