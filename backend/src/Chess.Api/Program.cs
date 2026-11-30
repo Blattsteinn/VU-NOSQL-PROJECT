@@ -17,6 +17,7 @@ builder.Services.AddRedis(builder.Configuration);
 
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddSingleton<SessionStore>();
 
 var app = builder.Build();
 

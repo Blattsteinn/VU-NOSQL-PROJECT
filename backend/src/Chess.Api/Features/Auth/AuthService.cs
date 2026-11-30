@@ -4,9 +4,21 @@ using MongoDB.Driver;
 
 namespace Chess.Api.Features.Auth;
 
-public class AuthService(IMongoDatabase db, IPasswordHasher<User> hasher)
+public class AuthService
 {
-    private readonly IMongoCollection<User> _users = db.GetCollection<User>("users");
+    private readonly IMongoCollection<User> _users;
+    private readonly SessionStore _sessions;
+    private readonly IPasswordHasher<User> _hasher;
+
+    public AuthService(
+        IMongoDatabase db,
+        SessionStore sessions,
+        IPasswordHasher<User> hasher)
+    {
+        _users = db.GetCollection<User>("users");
+        _sessions = sessions;
+        _hasher = hasher;
+    }
 
     public static async Task CreateIndexesAsync(IMongoDatabase db)
     {
@@ -19,7 +31,7 @@ public class AuthService(IMongoDatabase db, IPasswordHasher<User> hasher)
         ]);
     }
 
-    public async Task<UserResponse> RegisterAsync(RegisterRequest req)
+    public async Task<AuthSuccessDto> RegisterAsync(RegisterRequestDto req)
     {
         var user = new User
         {
@@ -29,7 +41,7 @@ public class AuthService(IMongoDatabase db, IPasswordHasher<User> hasher)
             BirthYear = req.BirthYear,
             CreatedAt = DateTime.UtcNow
         };
-        user.PasswordHash = hasher.HashPassword(user, req.Password);
+        user.PasswordHash = _hasher.HashPassword(user, req.Password);
 
         try
         {
@@ -43,5 +55,18 @@ public class AuthService(IMongoDatabase db, IPasswordHasher<User> hasher)
         return ToResponse(user);
     }
 
-    private static UserResponse ToResponse(User u) => new(u.Id, u.Username, u.Email, u.BirthYear, u.CreatedAt);
+    public async Task<(string Token, AuthSuccessDto User)> LoginAsync(LoginRequestDto req)
+    {
+        var name = req.Username.ToLowerInvariant();
+        var user = await _users.Find(u => u.UsernameNormalized == name).FirstOrDefaultAsync();
+
+        if (user is null ||
+            _hasher.VerifyHashedPassword(user, user.PasswordHash, req.Password) == PasswordVerificationResult.Failed)
+            throw new ApiException(401, "Invalid username or password");
+
+        var token = await _sessions.CreateAsync(user.Id);
+        return (token, ToResponse(user));
+    }
+
+    private static AuthSuccessDto ToResponse(User u) => new(u.Id, u.Username, u.Email, u.BirthYear, u.CreatedAt);
 }

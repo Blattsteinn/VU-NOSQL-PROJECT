@@ -14,6 +14,22 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
-    public async Task<ActionResult<UserResponse>> Register(RegisterRequest req)
+    public async Task<ActionResult<AuthSuccessDto>> Register(RegisterRequestDto req)
         => StatusCode(201, await _authService.RegisterAsync(req));
+
+    [HttpPost("login")]
+    public async Task<ActionResult<AuthSuccessDto>> Login(LoginRequestDto req)
+    {
+        var (token, user) = await _authService.LoginAsync(req);
+
+        Response.Cookies.Append(SessionStore.CookieName, token, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = Request.IsHttps,
+            MaxAge = TimeSpan.FromDays(30)
+        });
+
+        return Ok(user);
+    }
 }
