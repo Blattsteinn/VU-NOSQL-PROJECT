@@ -2,7 +2,8 @@ using Chess.Api.Infrastructure;
 using Chess.Api.Common;
 
 using Chess.Api.Features.Auth; 
-using Microsoft.AspNetCore.Identity; 
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Identity;
 using MongoDB.Driver;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +20,10 @@ builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<SessionStore>();
 
+builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
+    .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
+builder.Services.AddAuthorization();
+
 var app = builder.Build();
 
 await AuthService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
@@ -31,6 +36,9 @@ if (app.Environment.IsDevelopment())
     app.UseSwagger();
     app.UseSwaggerUI();
 }
+
+app.UseAuthentication();
+app.UseAuthorization();
 
 app.MapControllers();
 app.Run();

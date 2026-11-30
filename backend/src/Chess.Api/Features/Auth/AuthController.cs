@@ -1,3 +1,5 @@
+using Chess.Api.Common;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Chess.Api.Features.Auth;
@@ -32,4 +34,26 @@ public class AuthController : ControllerBase
 
         return Ok(user);
     }
+
+    [Authorize]
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout()
+    {
+        if (Request.Cookies.TryGetValue(SessionStore.CookieName, out var token))
+            await _authService.LogoutAsync(token);
+
+        Response.Cookies.Delete(SessionStore.CookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            SameSite = SameSiteMode.Lax,
+            Secure = Request.IsHttps
+        });
+
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<AuthSuccessDto>> Me()
+        => Ok(await _authService.GetUserAsync(User.GetUserId()));
 }

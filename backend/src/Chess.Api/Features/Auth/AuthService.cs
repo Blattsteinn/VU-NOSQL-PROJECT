@@ -68,5 +68,15 @@ public class AuthService
         return (token, ToResponse(user));
     }
 
+    public Task LogoutAsync(string token) => _sessions.DeleteAsync(token);
+
+    public async Task<AuthSuccessDto> GetUserAsync(string userId)
+    {
+        var user = await _users.Find(u => u.Id == userId).FirstOrDefaultAsync()
+                   ?? throw new ApiException(404, "User not found");
+
+        return ToResponse(user);
+    }
+
     private static AuthSuccessDto ToResponse(User u) => new(u.Id, u.Username, u.Email, u.BirthYear, u.CreatedAt);
 }
