@@ -16,7 +16,7 @@ export type RegisterRequest = {
 export type Color = 'white' | 'black'
 export type GameStatus = 'created' | 'playing' | 'finished' | 'aborted'
 export type GameResult = 'whiteWins' | 'blackWins' | 'draw'
-export type Termination = 'checkmate' | 'stalemate' | 'repetition' | 'insufficientMaterial' | 'timeout'
+export type Termination = 'checkmate' | 'stalemate' | 'repetition' | 'insufficientMaterial' | 'timeout' | 'resignation'
 
 export type Challenge = {
   id: string
@@ -61,6 +61,10 @@ export type Move = {
   termination: Termination | null
 }
 
+export type GameAborted = {
+  gameId: string
+}
+
 export type GameEnded = {
   gameId: string
   result: GameResult
@@ -102,3 +106,5 @@ export const cancelChallenge = (id: string) => request<void>('DELETE', `/challen
 
 export const getGame = (id: string) => request<Game>('GET', `/games/${id}`)
 export const makeMove = (id: string, uci: string) => request<Move>('POST', `/games/${id}/moves`, { uci })
+export const resignGame = (id: string) => request<void>('POST', `/games/${id}/resign`)
+export const abortGame = (id: string) => request<void>('POST', `/games/${id}/abort`)

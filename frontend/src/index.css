@@ -126,4 +126,5 @@ section h2 { margin-bottom: 8px; }
 .clock { font-variant-numeric: tabular-nums; font-size: 1.25rem; font-weight: 600; }
 .player-bar.active .clock { color: var(--accent); }
 .status { margin: 12px 0 0; text-align: center; font-weight: 600; }
+.game-actions { display: flex; justify-content: center; gap: 8px; }
 .board { width: 100%; }

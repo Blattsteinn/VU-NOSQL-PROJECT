@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { HubConnection } from '@microsoft/signalr'
-import { getGame, makeMove, type Game, type GameEnded, type Move } from '../api'
+import { abortGame, getGame, makeMove, resignGame, type Game, type GameAborted, type GameEnded, type Move } from '../api'
 import { useHubEvent } from './useHubEvent'
 
 export type Clocks = {
@@ -52,6 +52,9 @@ export function useGame(id: string | undefined, connection: HubConnection | null
       ? { ...g, status: 'finished', result: ended.result, termination: ended.termination }
       : g)))
 
+  useHubEvent<GameAborted>(connection, 'GameAborted', aborted =>
+    setGame(g => (g && g.id === aborted.gameId ? { ...g, status: 'aborted' } : g)))
+
   useEffect(() => {
     if (!connection) return
 
@@ -73,5 +76,14 @@ export function useGame(id: string | undefined, connection: HubConnection | null
       .catch(err => setError((err as Error).message))
   }, [id, applyMove])
 
-  return { game, clocks, error, sendMove }
+  const run = useCallback((action: (gameId: string) => Promise<void>) => {
+    if (!id) return
+    setError(null)
+    action(id).catch(err => setError((err as Error).message))
+  }, [id])
+
+  const resign = useCallback(() => run(resignGame), [run])
+  const abort = useCallback(() => run(abortGame), [run])
+
+  return { game, clocks, error, sendMove, resign, abort }
 }

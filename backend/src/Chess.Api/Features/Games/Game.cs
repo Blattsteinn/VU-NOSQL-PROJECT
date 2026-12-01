@@ -24,8 +24,7 @@ public enum GameStatus
 {
     Created,
     Playing,
-    Finished,
-    Aborted
+    Finished
 }
 
 public enum GameResult
@@ -41,5 +40,6 @@ public enum Termination
     Stalemate,
     Repetition,
     InsufficientMaterial,
-    Timeout
+    Timeout,
+    Resignation
 }

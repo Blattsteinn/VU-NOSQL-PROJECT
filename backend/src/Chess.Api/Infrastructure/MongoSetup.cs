@@ -1,3 +1,4 @@
+using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Conventions;
 using MongoDB.Driver;
 
@@ -11,7 +12,8 @@ public static class MongoSetup
         ConventionRegistry.Register("default", new ConventionPack
         {
             new CamelCaseElementNameConvention(),
-            new IgnoreExtraElementsConvention(true)
+            new IgnoreExtraElementsConvention(true),
+            new EnumRepresentationConvention(BsonType.String)
         }, _ => true);
 
         var client = new MongoClient(config.GetConnectionString("Mongo"));

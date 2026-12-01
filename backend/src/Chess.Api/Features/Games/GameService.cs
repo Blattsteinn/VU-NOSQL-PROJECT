@@ -1,6 +1,7 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Challenges;
 using Microsoft.AspNetCore.SignalR;
+using MongoDB.Driver;
 using StackExchange.Redis;
 
 namespace Chess.Api.Features.Games;
@@ -13,11 +14,24 @@ public class GameService
 
     private readonly GameStore _gameStore;
     private readonly IHubContext<PlayHub> _playHub;
+    private readonly IMongoCollection<FinishedGame> _games;
 
-    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub)
+    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub, IMongoDatabase db)
     {
         _gameStore = gameStore;
         _playHub = playHub;
+        _games = db.GetCollection<FinishedGame>("games");
+    }
+
+    public static async Task CreateIndexesAsync(IMongoDatabase db)
+    {
+        var games = db.GetCollection<FinishedGame>("games");
+        await games.Indexes.CreateManyAsync([
+            new CreateIndexModel<FinishedGame>(Builders<FinishedGame>.IndexKeys
+                .Ascending(g => g.WhiteUserId).Descending(g => g.FinishedAt)),
+            new CreateIndexModel<FinishedGame>(Builders<FinishedGame>.IndexKeys
+                .Ascending(g => g.BlackUserId).Descending(g => g.FinishedAt)),
+        ]);
     }
 
     // called when accepting a challenge
@@ -45,10 +59,15 @@ public class GameService
 
     public async Task<GameDto> GetAsync(string id)
     {
-        var game = await _gameStore.LoadAsync(id) ?? throw new ApiException(404, "Game not found");
-        var moves = await _gameStore.LoadMovesAsync(id);
+        // gets from redis if game is still on
+        var game = await _gameStore.LoadAsync(id);
+        if (game is not null)
+            return ToResponse(game, await _gameStore.LoadMovesAsync(id));
 
-        return ToResponse(game, moves);
+        var finished = await _games.Find(g => g.Id == id).FirstOrDefaultAsync()
+                       ?? throw new ApiException(404, "Game not found");
+
+        return ToResponse(finished);
     }
 
     public async Task<MoveDto> MakeMoveAsync(string userId, string id, string uci)
@@ -83,7 +102,7 @@ public class GameService
                 if (timeLeftMs <= 0)
                 {
                     EndOnTime(game, moverIsWhite);
-                    await _gameStore.SaveAfterMovingAsync(game, null, null);
+                    await SaveFinishedGameAsync(game, moves, null);
                     await PushGameEndedAsync(game);
 
                     throw new ApiException(409, "Your time ran out");
@@ -109,7 +128,10 @@ public class GameService
                 ? new DateTimeOffset(now).ToUnixTimeMilliseconds() + (moverIsWhite ? game.BlackMs : game.WhiteMs)
                 : null;
 
-            await _gameStore.SaveAfterMovingAsync(game, uci, deadlineMs);
+            if (game.Status == GameStatus.Finished)
+                await SaveFinishedGameAsync(game, moves, uci);
+            else
+                await _gameStore.SaveAfterMovingAsync(game, uci, deadlineMs);
 
             var san = board.ExecutedMoves.Last().San!;
             var move = new MoveDto(game.Id, uci, san, game.Fen, game.WhiteMs, game.BlackMs, ply, game.Status, game.Result, game.Termination);
@@ -191,13 +213,125 @@ public class GameService
                 return;
 
             EndOnTime(game, whiteToMove);
-            await _gameStore.SaveAfterMovingAsync(game, null, null);
+            await SaveFinishedGameAsync(game, await _gameStore.LoadMovesAsync(id), null);
             await PushGameEndedAsync(game);
         }
         finally
         {
             await _gameStore.ReleaseLockAsync(id, lockToken);
         }
+    }
+
+    public async Task ResignAsync(string userId, string id)
+    {
+        var lockToken = await _gameStore.TakeLockAsync(id)
+                        ?? throw new ApiException(409, "The game is busy, try again");
+        try
+        {
+            var game = await _gameStore.LoadAsync(id) ?? throw new ApiException(404, "Game not found");
+
+            if (userId != game.WhiteUserId && userId != game.BlackUserId)
+                throw new ApiException(403, "You're not playing in this game");
+
+            if (game.Status == GameStatus.Created)
+                throw new ApiException(409, "Before both players have moved, abort the game instead");
+
+            if (game.Status != GameStatus.Playing)
+                throw new ApiException(409, "The game is over");
+
+            var resignerIsWhite = userId == game.WhiteUserId;
+            End(game, resignerIsWhite ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Resignation);
+
+            await SaveFinishedGameAsync(game, await _gameStore.LoadMovesAsync(id), null);
+            await PushGameEndedAsync(game);
+        }
+        finally
+        {
+            await _gameStore.ReleaseLockAsync(id, lockToken);
+        }
+    }
+
+    public async Task AbortAsync(string userId, string id)
+    {
+        var lockToken = await _gameStore.TakeLockAsync(id)
+                        ?? throw new ApiException(409, "The game is busy, try again");
+        try
+        {
+            var game = await _gameStore.LoadAsync(id) ?? throw new ApiException(404, "Game not found");
+
+            if (userId != game.WhiteUserId && userId != game.BlackUserId)
+                throw new ApiException(403, "You're not playing in this game");
+
+            var bothPlayersHaveMoved = game.Status != GameStatus.Created;
+            if (bothPlayersHaveMoved)
+                throw new ApiException(409, "A game can only be aborted before both players have moved");
+
+            await _gameStore.DeleteAsync(game);
+            await _playHub.Clients.Users([game.WhiteUserId, game.BlackUserId]).SendAsync("GameAborted", new GameAbortedDto(game.Id));
+        }
+        finally
+        {
+            await _gameStore.ReleaseLockAsync(id, lockToken);
+        }
+    }
+
+    private async Task SaveFinishedGameAsync(Game game, List<string> movesBefore, string? lastUci)
+    {
+        List<string> moves = lastUci is null ? movesBefore : [.. movesBefore, lastUci];
+
+        var finished = new FinishedGame
+        {
+            Id = game.Id,
+            WhiteUserId = game.WhiteUserId,
+            WhiteUsername = game.WhiteUsername,
+            BlackUserId = game.BlackUserId,
+            BlackUsername = game.BlackUsername,
+            Preset = game.Preset,
+            Result = game.Result!.Value,
+            Termination = game.Termination!.Value,
+            Moves = moves,
+            Pgn = BuildPgn(game, moves),
+            Fen = game.Fen,
+            WhiteMs = game.WhiteMs,
+            BlackMs = game.BlackMs,
+            CreatedAt = game.CreatedAt,
+            FinishedAt = DateTime.UtcNow
+        };
+
+        await _games.ReplaceOneAsync(g => g.Id == game.Id, finished, new ReplaceOptions { IsUpsert = true });
+        await _gameStore.DeleteAsync(game);
+    }
+
+    private static string BuildPgn(Game game, List<string> moves)
+    {
+        var board = RebuildBoard(moves);
+        var result = game.Result switch
+        {
+            GameResult.WhiteWins => "1-0",
+            GameResult.BlackWins => "0-1",
+            _ => "1/2-1/2"
+        };
+
+        board.AddHeader("Event", "Chessing classic game");
+        board.AddHeader("Site", "Chessing");
+        board.AddHeader("Date", game.CreatedAt.ToString("yyyy.MM.dd"));
+        board.AddHeader("Round", "-");
+        board.AddHeader("White", game.WhiteUsername);
+        board.AddHeader("Black", game.BlackUsername);
+        board.AddHeader("Result", result);
+        board.AddHeader("Termination", game.Termination == Termination.Timeout ? "Time forfeit" : "Normal");
+
+        var pgn = board.ToPgn();
+
+        // gera.chess only writes the result after endings it detects itself (e.g. mate, stalement),
+        // it does not have a resignation or a timeout ending
+        var libraryWroteResult = board.IsEndGame;
+        if (!libraryWroteResult)
+            pgn += " " + result;
+
+        // library marks a stalemating move with "$" (e.g. Qf7$) 
+        // it's not a valid PGN
+        return pgn.Replace("$", "");
     }
 
     private static bool IsWhiteToMove(Game game) => game.Fen.Split(' ')[1] == "w";
@@ -256,6 +390,10 @@ public class GameService
         else
             game.BlackMs = ms;
     }
+
+    private static GameDto ToResponse(FinishedGame g) =>
+        new(g.Id, g.WhiteUsername, g.BlackUsername, g.Preset, GameStatus.Finished, g.Fen, g.WhiteMs, g.BlackMs, g.Moves,
+            g.CreatedAt, g.FinishedAt, g.Result, g.Termination);
 
     public static GameDto ToResponse(Game g, List<string> moves) =>
         new(g.Id, g.WhiteUsername, g.BlackUsername, g.Preset, g.Status, g.Fen, g.WhiteMs, g.BlackMs, moves,

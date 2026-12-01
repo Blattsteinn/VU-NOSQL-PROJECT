@@ -23,4 +23,20 @@ public class GameController : ControllerBase
     [HttpPost("{id}/moves")]
     public async Task<ActionResult<MoveDto>> Move(string id, MakeMoveRequestDto req)
         => Ok(await _gameService.MakeMoveAsync(User.GetUserId(), id, req.Uci));
+
+    [Authorize]
+    [HttpPost("{id}/resign")]
+    public async Task<IActionResult> Resign(string id)
+    {
+        await _gameService.ResignAsync(User.GetUserId(), id);
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPost("{id}/abort")]
+    public async Task<IActionResult> Abort(string id)
+    {
+        await _gameService.AbortAsync(User.GetUserId(), id);
+        return NoContent();
+    }
 }

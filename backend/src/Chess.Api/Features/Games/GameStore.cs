@@ -66,9 +66,7 @@ public class GameStore
             WhiteMs = long.Parse(fields["whiteMs"]),
             BlackMs = long.Parse(fields["blackMs"]),
             CreatedAt = FromUnixMs(fields["createdAt"]),
-            LastMoveAt = fields.TryGetValue("lastMoveAt", out var lastMoveAt) ? FromUnixMs(lastMoveAt) : null,
-            Result = fields.TryGetValue("result", out var result) ? Enum.Parse<GameResult>(result) : null,
-            Termination = fields.TryGetValue("termination", out var termination) ? Enum.Parse<Termination>(termination) : null
+            LastMoveAt = fields.TryGetValue("lastMoveAt", out var lastMoveAt) ? FromUnixMs(lastMoveAt) : null
         };
     }
 
@@ -102,47 +100,46 @@ public class GameStore
         await _redis.LockReleaseAsync($"lock:game:{id}", token);
     }
 
-    public async Task SaveAfterMovingAsync(Game game, string? uci, long? deadlineMs)
+    public async Task SaveAfterMovingAsync(Game game, string uci, long? deadlineMs)
     {
         var tx = _redis.CreateTransaction();
 
-        var fields = new List<HashEntry>
-        {
-            new("status", game.Status.ToString()),
-            new("fen", game.Fen),
-            new("whiteMs", game.WhiteMs),
-            new("blackMs", game.BlackMs)
-        };
-        if (game.LastMoveAt is not null)
-            fields.Add(new HashEntry("lastMoveAt", new DateTimeOffset(game.LastMoveAt.Value).ToUnixTimeMilliseconds()));
-        if (game.Result is not null)
-            fields.Add(new HashEntry("result", game.Result.Value.ToString()));
-        if (game.Termination is not null)
-            fields.Add(new HashEntry("termination", game.Termination.Value.ToString()));
+        // HSET game:{id} status {status} fen {fen} whiteMs {ms} blackMs {ms} lastMoveAt {ms}
+        _ = tx.HashSetAsync($"game:{game.Id}", [
+            new HashEntry("status", game.Status.ToString()),
+            new HashEntry("fen", game.Fen),
+            new HashEntry("whiteMs", game.WhiteMs),
+            new HashEntry("blackMs", game.BlackMs),
+            new HashEntry("lastMoveAt", new DateTimeOffset(game.LastMoveAt!.Value).ToUnixTimeMilliseconds())
+        ]);
 
-        // HSET game:{id} status {status} fen {fen} whiteMs {ms} blackMs {ms} [lastMoveAt {ms}] [result {result}] [termination {termination}]
-        _ = tx.HashSetAsync($"game:{game.Id}", fields.ToArray());
+        // RPUSH game:{id}:moves {uci}
+        // EXPIREAT game:{id}:moves {createdAt + 6 h}: expires together with game:{id}
+        _ = tx.ListRightPushAsync($"game:{game.Id}:moves", uci);
+        _ = tx.KeyExpireAsync($"game:{game.Id}:moves", game.CreatedAt + Lifetime);
 
-        if (uci is not null)
-        {
-            // RPUSH game:{id}:moves {uci}
-            // EXPIREAT game:{id}:moves {createdAt + 6 h}: expires together with game:{id}
-            _ = tx.ListRightPushAsync($"game:{game.Id}:moves", uci);
-            _ = tx.KeyExpireAsync($"game:{game.Id}:moves", game.CreatedAt + Lifetime);
-        }
-
-        if (game.Status == GameStatus.Finished)
-        {
-            // DEL player:{white}:game player:{black}:game
-            // ZREM games:deadlines {id}
-            _ = tx.KeyDeleteAsync([$"player:{game.WhiteUserId}:game", $"player:{game.BlackUserId}:game"]);
-            _ = tx.SortedSetRemoveAsync("games:deadlines", game.Id);
-        }
-        else if (deadlineMs is not null)
+        if (deadlineMs is not null)
         {
             // ZADD games:deadlines {deadlineMs} {id}
             _ = tx.SortedSetAddAsync("games:deadlines", game.Id, deadlineMs.Value);
         }
+
+        await tx.ExecuteAsync();
+    }
+
+    public async Task DeleteAsync(Game game)
+    {
+        var tx = _redis.CreateTransaction();
+
+        // DEL game:{id} game:{id}:moves player:{white}:game player:{black}:game
+        // ZREM games:deadlines {id}
+        _ = tx.KeyDeleteAsync([
+            $"game:{game.Id}",
+            $"game:{game.Id}:moves",
+            $"player:{game.WhiteUserId}:game",
+            $"player:{game.BlackUserId}:game"
+        ]);
+        _ = tx.SortedSetRemoveAsync("games:deadlines", game.Id);
 
         await tx.ExecuteAsync();
     }

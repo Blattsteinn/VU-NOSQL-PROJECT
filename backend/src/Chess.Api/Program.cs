@@ -42,6 +42,7 @@ builder.Services.AddAuthorization();
 var app = builder.Build();
 
 await AuthService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
+await GameService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();

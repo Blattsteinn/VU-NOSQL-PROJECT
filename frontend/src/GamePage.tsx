@@ -16,11 +16,12 @@ const terminationText: Record<string, string> = {
   repetition: 'threefold repetition',
   insufficientMaterial: 'insufficient material',
   timeout: 'timeout',
+  resignation: 'resignation',
 }
 
 export function GamePage({ user, connection }: Props) {
   const { id } = useParams<{ id: string }>()
-  const { game, clocks, error, sendMove } = useGame(id, connection)
+  const { game, clocks, error, sendMove, resign, abort } = useGame(id, connection)
   const now = useNow(250)
 
   if (error && !game) return <main><p className="error">{error}</p><Link to="/">Back</Link></main>
@@ -52,6 +53,13 @@ export function GamePage({ user, connection }: Props) {
     return false
   }
 
+  const canResign = myColor !== null && game.status === 'playing'
+  const canAbort = myColor !== null && game.status === 'created'
+
+  function handleResign() {
+    if (window.confirm('Resign this game?')) resign()
+  }
+
   const top = myColor === 'black' ? 'white' : 'black'
   const bottom = top === 'white' ? 'black' : 'white'
   const name = (color: 'white' | 'black') => (color === 'white' ? game.whiteUsername : game.blackUsername)
@@ -74,6 +82,12 @@ export function GamePage({ user, connection }: Props) {
       <PlayerBar name={name(bottom)} ms={clockMs(bottom)} active={!over && turn === bottom} />
 
       <p className="status">{statusText(game, turn, myColor)}</p>
+      {(canResign || canAbort) && (
+        <div className="game-actions">
+          {canResign && <button className="secondary" onClick={handleResign}>Resign</button>}
+          {canAbort && <button className="secondary" onClick={abort}>Abort</button>}
+        </div>
+      )}
       {error && <p className="error">{error}</p>}
       {over && <Link to="/">Back to challenges</Link>}
     </main>

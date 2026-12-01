@@ -34,3 +34,5 @@ public record MoveDto(
     Termination? Termination);
 
 public record GameEndedDto(string GameId, GameResult Result, Termination Termination);
+
+public record GameAbortedDto(string GameId);
