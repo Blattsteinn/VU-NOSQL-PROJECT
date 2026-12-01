@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { HubConnection } from '@microsoft/signalr'
-import { abortGame, getGame, makeMove, resignGame, type Game, type GameAborted, type GameEnded, type Move } from '../api'
+import {
+  abortGame,
+  getGame,
+  makeMove,
+  resignGame,
+  type Game,
+  type GameAborted,
+  type GameEnded,
+  type Move,
+} from '../api'
 import { useHubEvent } from './useHubEvent'
 
 export type Clocks = {

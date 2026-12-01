@@ -180,6 +180,14 @@ public class GameService
         }
     }
 
+    public async Task<GameDto> GetCurrentAsync(string userId)
+    {
+        var gameId = await _gameStore.LoadCurrentGameIdAsync(userId)
+                     ?? throw new ApiException(404, "You're not in a game");
+
+        return await GetAsync(gameId);
+    }
+
     public async Task ResignAsync(string userId, string id)
     {
         var lockToken = await _gameStore.TakeLockAsync(id)

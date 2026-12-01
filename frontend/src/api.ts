@@ -105,6 +105,7 @@ export const declineChallenge = (id: string) => request<void>('POST', `/challeng
 export const cancelChallenge = (id: string) => request<void>('DELETE', `/challenges/${id}`)
 
 export const getGame = (id: string) => request<Game>('GET', `/games/${id}`)
+export const getCurrentGame = () => request<Game>('GET', '/games/current')
 export const makeMove = (id: string, uci: string) => request<Move>('POST', `/games/${id}/moves`, { uci })
 export const resignGame = (id: string) => request<void>('POST', `/games/${id}/resign`)
 export const abortGame = (id: string) => request<void>('POST', `/games/${id}/abort`)

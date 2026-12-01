@@ -158,5 +158,13 @@ public class GameStore
         await _redis.SortedSetRemoveAsync("games:deadlines", id);
     }
 
+    public async Task<string?> LoadCurrentGameIdAsync(string userId)
+    {
+        // GET player:{userId}:game
+        var gameId = await _redis.StringGetAsync($"player:{userId}:game");
+
+        return gameId.IsNull ? null : gameId.ToString();
+    }
+
     private static DateTime FromUnixMs(string ms) => DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(ms)).UtcDateTime;
 }

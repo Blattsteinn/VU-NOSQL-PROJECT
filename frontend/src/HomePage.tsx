@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { HubConnection } from '@microsoft/signalr'
 import {
   acceptChallenge,
@@ -7,6 +7,7 @@ import {
   createChallenge,
   declineChallenge,
   getChallenges,
+  getCurrentGame,
   type Challenge,
   type Color,
   type Game,
@@ -26,6 +27,7 @@ export function HomePage({ connection }: Props) {
   const [color, setColor] = useState<Color>('white')
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [currentGame, setCurrentGame] = useState<Game | null>(null)
   const now = useNow(1000)
 
   useEffect(() => {
@@ -35,6 +37,10 @@ export function HomePage({ connection }: Props) {
         setOutgoing(list.outgoing)
       })
       .catch(err => setError((err as Error).message))
+
+    getCurrentGame()
+      .then(setCurrentGame)
+      .catch(() => setCurrentGame(null))
   }, [])
 
   useHubEvent<Challenge>(connection, 'ChallengeReceived', c =>
@@ -89,6 +95,13 @@ export function HomePage({ connection }: Props) {
 
   return (
     <main>
+      {currentGame && (
+        <p className="current-game">
+          You're playing {currentGame.whiteUsername} vs {currentGame.blackUsername}.{' '}
+          <Link to={`/games/${currentGame.id}`}>Return to your game</Link>
+        </p>
+      )}
+
       <form onSubmit={handleChallenge}>
         <h2>Challenge a player</h2>
         <label>

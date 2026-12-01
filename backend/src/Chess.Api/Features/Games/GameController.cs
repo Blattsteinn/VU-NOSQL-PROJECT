@@ -15,6 +15,11 @@ public class GameController : ControllerBase
         _gameService = gameService;
     }
 
+    [Authorize]
+    [HttpGet("current")]
+    public async Task<ActionResult<GameDto>> GetCurrent()
+        => Ok(await _gameService.GetCurrentAsync(User.GetUserId()));
+
     [HttpGet("{id}")]
     public async Task<ActionResult<GameDto>> Get(string id)
         => Ok(await _gameService.GetAsync(id));
