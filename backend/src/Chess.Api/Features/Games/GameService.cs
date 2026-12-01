@@ -78,20 +78,18 @@ public class GameService
             // clocks start running only once both players have made first move
             if (game.Status == GameStatus.Playing)
             {
-                var elapsedMs = (long)(now - game.LastMoveAt!.Value).TotalMilliseconds;
-                var remainingMs = (moverIsWhite ? game.WhiteMs : game.BlackMs) - elapsedMs;
+                var timeLeftMs = TimeLeftMs(game, moverIsWhite, now);
 
-                if (remainingMs <= 0)
+                if (timeLeftMs <= 0)
                 {
-                    SetClock(game, moverIsWhite, 0);
-                    End(game, moverIsWhite ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Timeout);
+                    EndOnTime(game, moverIsWhite);
                     await _gameStore.SaveAfterMovingAsync(game, null, null);
                     await PushGameEndedAsync(game);
 
                     throw new ApiException(409, "Your time ran out");
                 }
 
-                SetClock(game, moverIsWhite, remainingMs);
+                SetClock(game, moverIsWhite, timeLeftMs);
             }
 
             if (!TryMove(board, uci))
@@ -168,6 +166,54 @@ public class GameService
         {
             board.OnPromotePawn -= choosePromotion;
         }
+    }
+
+    // called by GameDeadlinesWorker when the side to move's deadline has passed
+    public async Task TimeOutIfDueAsync(string id)
+    {
+        var lockToken = await _gameStore.TakeLockAsync(id);
+        if (lockToken is null)
+            return;
+
+        try
+        {
+            var game = await _gameStore.LoadAsync(id);
+
+            if (game is not { Status: GameStatus.Playing })
+            {
+                await _gameStore.RemoveDeadlineAsync(id);
+                return;
+            }
+
+            var whiteToMove = IsWhiteToMove(game);
+            var playerToMoveHasTimeLeft = TimeLeftMs(game, whiteToMove, DateTime.UtcNow) > 0;
+            if (playerToMoveHasTimeLeft)
+                return;
+
+            EndOnTime(game, whiteToMove);
+            await _gameStore.SaveAfterMovingAsync(game, null, null);
+            await PushGameEndedAsync(game);
+        }
+        finally
+        {
+            await _gameStore.ReleaseLockAsync(id, lockToken);
+        }
+    }
+
+    private static bool IsWhiteToMove(Game game) => game.Fen.Split(' ')[1] == "w";
+
+    private static long TimeLeftMs(Game game, bool white, DateTime now)
+    {
+        var thinkingMs = (long)(now - game.LastMoveAt!.Value).TotalMilliseconds;
+        var clockMs = white ? game.WhiteMs : game.BlackMs;
+
+        return clockMs - thinkingMs;
+    }
+
+    private static void EndOnTime(Game game, bool whiteRanOut)
+    {
+        SetClock(game, whiteRanOut, 0);
+        End(game, whiteRanOut ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Timeout);
     }
 
     private static void EndFromBoard(Game game, EndGameInfo endGame)

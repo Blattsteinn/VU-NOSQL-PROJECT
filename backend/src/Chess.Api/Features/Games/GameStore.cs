@@ -147,5 +147,19 @@ public class GameStore
         await tx.ExecuteAsync();
     }
 
+    public async Task<List<string>> LoadDueDeadlinesAsync(long nowMs)
+    {
+        // ZRANGEBYSCORE games:deadlines -inf {nowMs}
+        var ids = await _redis.SortedSetRangeByScoreAsync("games:deadlines", double.NegativeInfinity, nowMs);
+
+        return ids.Select(id => id.ToString()).ToList();
+    }
+
+    public async Task RemoveDeadlineAsync(string id)
+    {
+        // ZREM games:deadlines {id}
+        await _redis.SortedSetRemoveAsync("games:deadlines", id);
+    }
+
     private static DateTime FromUnixMs(string ms) => DateTimeOffset.FromUnixTimeMilliseconds(long.Parse(ms)).UtcDateTime;
 }
