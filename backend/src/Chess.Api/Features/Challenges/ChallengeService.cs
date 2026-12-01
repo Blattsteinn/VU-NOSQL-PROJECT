@@ -1,5 +1,6 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Auth;
+using Chess.Api.Features.Games;
 using MongoDB.Driver;
 using StackExchange.Redis;
 
@@ -11,11 +12,13 @@ public class ChallengeService
 
     private readonly IDatabase _redis;
     private readonly IMongoCollection<User> _users;
+    private readonly GameService _gameService;
 
-    public ChallengeService(IConnectionMultiplexer redis, IMongoDatabase db)
+    public ChallengeService(IConnectionMultiplexer redis, IMongoDatabase db, GameService gameService)
     {
         _redis = redis.GetDatabase();
         _users = db.GetCollection<User>("users");
+        _gameService = gameService;
     }
 
     public async Task<ChallengeDto> CreateAsync(string userId, CreateChallengeRequestDto req)
@@ -89,18 +92,37 @@ public class ChallengeService
         return ToResponse(challenge);
     }
 
-    public async Task<ChallengeDto> AcceptAsync(string userId, string id)
+    public async Task<GameDto> AcceptAsync(string userId, string id)
     {
         var challenge = await LoadAsync(id) ?? throw new ApiException(404, "Challenge not found");
 
         if (challenge.ToUserId != userId)
             throw new ApiException(403, "Only the challenged player can accept");
 
-        await RemoveAsync(challenge);
+        var challenger = (Id: challenge.FromUserId, Name: challenge.FromUsername);
+        var challenged = (Id: challenge.ToUserId, Name: challenge.ToUsername);
 
-        return ToResponse(challenge);
+        var (white, black) = challenge.Color == Color.White
+            ? (challenger, challenged)
+            : (challenged, challenger);
+
+        var challengeKey = $"challenge:{challenge.Id}";
+
+        var tx = _redis.CreateTransaction();
+        tx.AddCondition(Condition.KeyExists(challengeKey));
+        _ = QueueRemoveChallenge(tx, challenge);
+        var game = _gameService.QueueCreateGame(tx, white.Id, white.Name, black.Id, black.Name, challenge.Preset);
+
+        if (!await tx.ExecuteAsync())
+        {
+            if (!await _redis.KeyExistsAsync(challengeKey))
+                throw new ApiException(404, "Challenge not found");
+
+            throw new ApiException(409, "You or your opponent is already in a game");
+        }
+
+        return GameService.ToResponse(game);
     }
-
     public async Task DeclineAsync(string userId, string id)
     {
         var challenge = await LoadAsync(id) ?? throw new ApiException(404, "Challenge not found");
@@ -170,6 +192,17 @@ public class ChallengeService
         // can race so is a transaction
         var tx = _redis.CreateTransaction();
 
+        var deleted = QueueRemoveChallenge(tx, challenge);
+
+        await tx.ExecuteAsync();
+
+        if (!await deleted)
+            throw new ApiException(404, "Challenge not found");
+    }
+
+    // queues the commands that remove a challenge on a transaction
+    private static Task<bool> QueueRemoveChallenge(ITransaction tx, Challenge challenge)
+    {
         // DEL challenge:{id}
         // ZREM challenges:in:{toUserId} {id}
         // ZREM challenges:out:{fromUserId} {id}
@@ -177,10 +210,7 @@ public class ChallengeService
         _ = tx.SortedSetRemoveAsync($"challenges:in:{challenge.ToUserId}", challenge.Id);
         _ = tx.SortedSetRemoveAsync($"challenges:out:{challenge.FromUserId}", challenge.Id);
 
-        await tx.ExecuteAsync();
-
-        if (!await deleted)
-            throw new ApiException(404, "Challenge not found");
+        return deleted;
     }
 
     private static ChallengeDto ToResponse(Challenge c) =>

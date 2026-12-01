@@ -4,7 +4,8 @@ using Chess.Api.Infrastructure;
 using Chess.Api.Common;
 
 using Chess.Api.Features.Auth;
-using Chess.Api.Features.Challenges; 
+using Chess.Api.Features.Challenges;
+using Chess.Api.Features.Games;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using MongoDB.Driver;
@@ -25,6 +26,8 @@ builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddScoped<ChallengeService>();
+builder.Services.AddScoped<GameService>();
+builder.Services.AddSingleton<GameStore>();
 
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);

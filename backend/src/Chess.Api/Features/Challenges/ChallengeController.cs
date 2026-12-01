@@ -1,4 +1,5 @@
 using Chess.Api.Common;
+using Chess.Api.Features.Games;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -29,8 +30,8 @@ public class ChallengeController : ControllerBase
         => Ok(await _challengeService.GetAsync(User.GetUserId(), id));
 
     [HttpPost("{id}/accept")]
-    public async Task<ActionResult<ChallengeDto>> Accept(string id)
-        => Ok(await _challengeService.AcceptAsync(User.GetUserId(), id));
+    public async Task<ActionResult<GameDto>> Accept(string id)
+        => StatusCode(201, await _challengeService.AcceptAsync(User.GetUserId(), id));
 
     [HttpPost("{id}/decline")]
     public async Task<IActionResult> Decline(string id)
