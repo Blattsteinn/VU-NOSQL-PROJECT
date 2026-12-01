@@ -7,6 +7,7 @@ export default defineConfig({
     // Same origin for the browser, so the sid cookie works without CORS.
     proxy: {
       '/api': 'http://localhost:5000',
+      '/hubs': { target: 'http://localhost:5000', ws: true },
     },
   },
 })

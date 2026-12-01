@@ -13,6 +13,60 @@ export type RegisterRequest = {
   birthYear: number
 }
 
+export type Color = 'white' | 'black'
+export type GameStatus = 'created' | 'playing' | 'finished' | 'aborted'
+export type GameResult = 'whiteWins' | 'blackWins' | 'draw'
+export type Termination = 'checkmate' | 'stalemate' | 'repetition' | 'insufficientMaterial' | 'timeout'
+
+export type Challenge = {
+  id: string
+  fromUsername: string
+  toUsername: string
+  preset: 'classic'
+  color: Color
+  expiresAt: string
+}
+
+export type ChallengeList = {
+  incoming: Challenge[]
+  outgoing: Challenge[]
+}
+
+export type Game = {
+  id: string
+  whiteUsername: string
+  blackUsername: string
+  preset: 'classic'
+  status: GameStatus
+  fen: string
+  whiteMs: number
+  blackMs: number
+  moves: string[]
+  createdAt: string
+  lastMoveAt: string | null
+  result: GameResult | null
+  termination: Termination | null
+}
+
+export type Move = {
+  gameId: string
+  uci: string
+  san: string
+  fen: string
+  whiteMs: number
+  blackMs: number
+  ply: number
+  status: GameStatus
+  result: GameResult | null
+  termination: Termination | null
+}
+
+export type GameEnded = {
+  gameId: string
+  result: GameResult
+  termination: Termination
+}
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -39,3 +93,12 @@ export const getMe = () => request<User>('GET', '/auth/me')
 export const login = (username: string, password: string) => request<User>('POST', '/auth/login', { username, password })
 export const register = (req: RegisterRequest) => request<User>('POST', '/auth/register', req)
 export const logout = () => request<void>('POST', '/auth/logout')
+
+export const getChallenges = () => request<ChallengeList>('GET', '/challenges')
+export const createChallenge = (username: string, color: Color) => request<Challenge>('POST', '/challenges', { username, color })
+export const acceptChallenge = (id: string) => request<Game>('POST', `/challenges/${id}/accept`)
+export const declineChallenge = (id: string) => request<void>('POST', `/challenges/${id}/decline`)
+export const cancelChallenge = (id: string) => request<void>('DELETE', `/challenges/${id}`)
+
+export const getGame = (id: string) => request<Game>('GET', `/games/${id}`)
+export const makeMove = (id: string, uci: string) => request<Move>('POST', `/games/${id}/moves`, { uci })
