@@ -22,6 +22,7 @@ public record MakeMoveRequestDto(
     [Required, RegularExpression("^[a-h][1-8][a-h][1-8][qrbn]?$", ErrorMessage = "Move must be in UCI notation")] string Uci);
 
 public record MoveDto(
+    string GameId,
     string Uci,
     string San,
     string Fen,
@@ -31,3 +32,5 @@ public record MoveDto(
     GameStatus Status,
     GameResult? Result,
     Termination? Termination);
+
+public record GameEndedDto(string GameId, GameResult Result, Termination Termination);

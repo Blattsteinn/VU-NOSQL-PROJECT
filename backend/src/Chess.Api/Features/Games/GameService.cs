@@ -1,5 +1,6 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Challenges;
+using Microsoft.AspNetCore.SignalR;
 using StackExchange.Redis;
 
 namespace Chess.Api.Features.Games;
@@ -11,10 +12,12 @@ public class GameService
     private const long ClassicMs = 30 * 60 * 1000;
 
     private readonly GameStore _gameStore;
+    private readonly IHubContext<PlayHub> _playHub;
 
-    public GameService(GameStore gameStore)
+    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub)
     {
         _gameStore = gameStore;
+        _playHub = playHub;
     }
 
     // called when accepting a challenge
@@ -83,6 +86,7 @@ public class GameService
                     SetClock(game, moverIsWhite, 0);
                     End(game, moverIsWhite ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Timeout);
                     await _gameStore.SaveAfterMovingAsync(game, null, null);
+                    await PushGameEndedAsync(game);
 
                     throw new ApiException(409, "Your time ran out");
                 }
@@ -110,8 +114,13 @@ public class GameService
             await _gameStore.SaveAfterMovingAsync(game, uci, deadlineMs);
 
             var san = board.ExecutedMoves.Last().San!;
+            var move = new MoveDto(game.Id, uci, san, game.Fen, game.WhiteMs, game.BlackMs, ply, game.Status, game.Result, game.Termination);
 
-            return new MoveDto(uci, san, game.Fen, game.WhiteMs, game.BlackMs, ply, game.Status, game.Result, game.Termination);
+            await _playHub.Clients.Users([game.WhiteUserId, game.BlackUserId]).SendAsync("MoveMade", move);
+            if (game.Status == GameStatus.Finished)
+                await PushGameEndedAsync(game);
+
+            return move;
         }
         finally
         {
@@ -178,6 +187,13 @@ public class GameService
                 End(game, GameResult.Draw, Termination.InsufficientMaterial);
                 break;
         }
+    }
+
+    private async Task PushGameEndedAsync(Game game)
+    {
+        var ended = new GameEndedDto(game.Id, game.Result!.Value, game.Termination!.Value);
+
+        await _playHub.Clients.Users([game.WhiteUserId, game.BlackUserId]).SendAsync("GameEnded", ended);
     }
 
     private static void End(Game game, GameResult result, Termination termination)

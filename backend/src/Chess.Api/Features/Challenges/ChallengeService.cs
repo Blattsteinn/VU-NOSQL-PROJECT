@@ -1,6 +1,7 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Auth;
 using Chess.Api.Features.Games;
+using Microsoft.AspNetCore.SignalR;
 using MongoDB.Driver;
 using StackExchange.Redis;
 
@@ -13,12 +14,14 @@ public class ChallengeService
     private readonly IDatabase _redis;
     private readonly IMongoCollection<User> _users;
     private readonly GameService _gameService;
+    private readonly IHubContext<PlayHub> _playHub;
 
-    public ChallengeService(IConnectionMultiplexer redis, IMongoDatabase db, GameService gameService)
+    public ChallengeService(IConnectionMultiplexer redis, IMongoDatabase db, GameService gameService, IHubContext<PlayHub> playHub)
     {
         _redis = redis.GetDatabase();
         _users = db.GetCollection<User>("users");
         _gameService = gameService;
+        _playHub = playHub;
     }
 
     public async Task<ChallengeDto> CreateAsync(string userId, CreateChallengeRequestDto req)
@@ -71,7 +74,10 @@ public class ChallengeService
 
         await tx.ExecuteAsync();
 
-        return ToResponse(challenge);
+        var response = ToResponse(challenge);
+        await _playHub.Clients.User(challenge.ToUserId).SendAsync("ChallengeReceived", response);
+
+        return response;
     }
 
     public async Task<ChallengeListDto> ListAsync(string userId)
@@ -121,7 +127,10 @@ public class ChallengeService
             throw new ApiException(409, "You or your opponent is already in a game");
         }
 
-        return GameService.ToResponse(game, []);
+        var response = GameService.ToResponse(game, []);
+        await _playHub.Clients.Users([game.WhiteUserId, game.BlackUserId]).SendAsync("GameStarted", response);
+
+        return response;
     }
     public async Task DeclineAsync(string userId, string id)
     {
@@ -131,6 +140,7 @@ public class ChallengeService
             throw new ApiException(403, "Only the challenged player can decline");
 
         await RemoveAsync(challenge);
+        await _playHub.Clients.User(challenge.FromUserId).SendAsync("ChallengeDeclined", ToResponse(challenge));
     }
 
     public async Task CancelAsync(string userId, string id)
@@ -141,6 +151,7 @@ public class ChallengeService
             throw new ApiException(403, "Only the challenger can cancel");
 
         await RemoveAsync(challenge);
+        await _playHub.Clients.User(challenge.ToUserId).SendAsync("ChallengeCancelled", ToResponse(challenge));
     }
 
     private async Task<List<ChallengeDto>> ReadIndexAsync(string key)

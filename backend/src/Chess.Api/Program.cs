@@ -29,6 +29,11 @@ builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<GameService>();
 builder.Services.AddSingleton<GameStore>();
 
+builder.Services.AddSignalR()
+    .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(
+        new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false)))
+    .AddStackExchangeRedis(builder.Configuration.GetConnectionString("Redis")!);
+
 builder.Services.AddAuthentication(SessionAuthHandler.SchemeName)
     .AddScheme<AuthenticationSchemeOptions, SessionAuthHandler>(SessionAuthHandler.SchemeName, null);
 builder.Services.AddAuthorization();
@@ -50,4 +55,5 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<PlayHub>("/hubs/play");
 app.Run();
