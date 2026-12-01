@@ -121,7 +121,7 @@ public class ChallengeService
             throw new ApiException(409, "You or your opponent is already in a game");
         }
 
-        return GameService.ToResponse(game);
+        return GameService.ToResponse(game, []);
     }
     public async Task DeclineAsync(string userId, string id)
     {

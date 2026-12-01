@@ -2,14 +2,6 @@ using Chess.Api.Features.Challenges;
 
 namespace Chess.Api.Features.Games;
 
-public enum GameStatus
-{
-    Created,
-    Playing,
-    Finished,
-    Aborted
-}
-
 public class Game
 {
     public string Id { get; set; } = null!;
@@ -23,4 +15,31 @@ public class Game
     public long WhiteMs { get; set; }
     public long BlackMs { get; set; }
     public DateTime CreatedAt { get; set; }
+    public DateTime? LastMoveAt { get; set; }
+    public GameResult? Result { get; set; }
+    public Termination? Termination { get; set; }
+}
+
+public enum GameStatus
+{
+    Created,
+    Playing,
+    Finished,
+    Aborted
+}
+
+public enum GameResult
+{
+    WhiteWins,
+    BlackWins,
+    Draw
+}
+
+public enum Termination
+{
+    Checkmate,
+    Stalemate,
+    Repetition,
+    InsufficientMaterial,
+    Timeout
 }
