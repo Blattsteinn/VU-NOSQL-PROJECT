@@ -86,7 +86,7 @@ public class GameService
                 throw new ApiException(409, "The game is over");
 
             var moves = await _gameStore.LoadMovesAsync(id);
-            var board = RebuildBoard(moves);
+            var board = GameRules.RebuildBoard(moves);
 
             var moverIsWhite = userId == game.WhiteUserId;
             if (board.Turn != (moverIsWhite ? PieceColor.White : PieceColor.Black))
@@ -97,21 +97,21 @@ public class GameService
             // clocks start running only once both players have made first move
             if (game.Status == GameStatus.Playing)
             {
-                var timeLeftMs = TimeLeftMs(game, moverIsWhite, now);
+                var timeLeftMs = GameRules.TimeLeftMs(game, moverIsWhite, now);
 
                 if (timeLeftMs <= 0)
                 {
-                    EndOnTime(game, moverIsWhite);
+                    GameRules.EndOnTime(game, moverIsWhite);
                     await SaveFinishedGameAsync(game, moves, null);
                     await PushGameEndedAsync(game);
 
                     throw new ApiException(409, "Your time ran out");
                 }
 
-                SetClock(game, moverIsWhite, timeLeftMs);
+                GameRules.SetClock(game, moverIsWhite, timeLeftMs);
             }
 
-            if (!TryMove(board, uci))
+            if (!GameRules.TryMove(board, uci))
                 throw new ApiException(409, "Illegal move");
 
             var ply = moves.Count + 1;
@@ -122,7 +122,7 @@ public class GameService
                 game.Status = GameStatus.Playing;
 
             if (board.IsEndGame)
-                EndFromBoard(game, board.EndGame!);
+                GameRules.EndFromBoard(game, board.EndGame!);
 
             long? deadlineMs = game.Status == GameStatus.Playing
                 ? new DateTimeOffset(now).ToUnixTimeMilliseconds() + (moverIsWhite ? game.BlackMs : game.WhiteMs)
@@ -148,48 +148,6 @@ public class GameService
         }
     }
 
-    // we'll need the history to detect repetition
-    private static ChessBoard RebuildBoard(List<string> moves)
-    {
-        var board = new ChessBoard { AutoEndgameRules = AutoEndgameRules.InsufficientMaterial | AutoEndgameRules.Repetition };
-
-        foreach (var uci in moves)
-            TryMove(board, uci);
-
-        return board;
-    }
-
-    // plays a UCI move (e2e4, e7e8q).
-    private static bool TryMove(ChessBoard board, string uci)
-    {   
-        // UCI move is 5 chars when  a pawn promotes
-        // 5th as in piece in which we promote
-        var promotion = uci.Length == 5 ? uci[4] : 'q';
-        ChessPromotionResultEventHandler choosePromotion = (_, e) => e.PromotionResult = promotion switch
-        {
-            'r' => PromotionType.ToRook,
-            'b' => PromotionType.ToBishop,
-            'n' => PromotionType.ToKnight,
-            _ => PromotionType.ToQueen
-        };
-
-        board.OnPromotePawn += choosePromotion;
-        try
-        {
-            var move = new Move(uci[..2], uci[2..4]);
-
-            return board.IsValidMove(move) && board.Move(move);
-        }
-        catch (ChessException)
-        {
-            return false;
-        }
-        finally
-        {
-            board.OnPromotePawn -= choosePromotion;
-        }
-    }
-
     // called by GameDeadlinesWorker when the side to move's deadline has passed
     public async Task TimeOutIfDueAsync(string id)
     {
@@ -207,12 +165,12 @@ public class GameService
                 return;
             }
 
-            var whiteToMove = IsWhiteToMove(game);
-            var playerToMoveHasTimeLeft = TimeLeftMs(game, whiteToMove, DateTime.UtcNow) > 0;
+            var whiteToMove = GameRules.IsWhiteToMove(game);
+            var playerToMoveHasTimeLeft = GameRules.TimeLeftMs(game, whiteToMove, DateTime.UtcNow) > 0;
             if (playerToMoveHasTimeLeft)
                 return;
 
-            EndOnTime(game, whiteToMove);
+            GameRules.EndOnTime(game, whiteToMove);
             await SaveFinishedGameAsync(game, await _gameStore.LoadMovesAsync(id), null);
             await PushGameEndedAsync(game);
         }
@@ -240,7 +198,7 @@ public class GameService
                 throw new ApiException(409, "The game is over");
 
             var resignerIsWhite = userId == game.WhiteUserId;
-            End(game, resignerIsWhite ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Resignation);
+            GameRules.End(game, resignerIsWhite ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Resignation);
 
             await SaveFinishedGameAsync(game, await _gameStore.LoadMovesAsync(id), null);
             await PushGameEndedAsync(game);
@@ -290,7 +248,7 @@ public class GameService
             Result = game.Result!.Value,
             Termination = game.Termination!.Value,
             Moves = moves,
-            Pgn = BuildPgn(game, moves),
+            Pgn = GameRules.BuildPgn(game, moves),
             Fen = game.Fen,
             WhiteMs = game.WhiteMs,
             BlackMs = game.BlackMs,
@@ -302,93 +260,11 @@ public class GameService
         await _gameStore.DeleteAsync(game);
     }
 
-    private static string BuildPgn(Game game, List<string> moves)
-    {
-        var board = RebuildBoard(moves);
-        var result = game.Result switch
-        {
-            GameResult.WhiteWins => "1-0",
-            GameResult.BlackWins => "0-1",
-            _ => "1/2-1/2"
-        };
-
-        board.AddHeader("Event", "Chessing classic game");
-        board.AddHeader("Site", "Chessing");
-        board.AddHeader("Date", game.CreatedAt.ToString("yyyy.MM.dd"));
-        board.AddHeader("Round", "-");
-        board.AddHeader("White", game.WhiteUsername);
-        board.AddHeader("Black", game.BlackUsername);
-        board.AddHeader("Result", result);
-        board.AddHeader("Termination", game.Termination == Termination.Timeout ? "Time forfeit" : "Normal");
-
-        var pgn = board.ToPgn();
-
-        // gera.chess only writes the result after endings it detects itself (e.g. mate, stalement),
-        // it does not have a resignation or a timeout ending
-        var libraryWroteResult = board.IsEndGame;
-        if (!libraryWroteResult)
-            pgn += " " + result;
-
-        // library marks a stalemating move with "$" (e.g. Qf7$) 
-        // it's not a valid PGN
-        return pgn.Replace("$", "");
-    }
-
-    private static bool IsWhiteToMove(Game game) => game.Fen.Split(' ')[1] == "w";
-
-    private static long TimeLeftMs(Game game, bool white, DateTime now)
-    {
-        var thinkingMs = (long)(now - game.LastMoveAt!.Value).TotalMilliseconds;
-        var clockMs = white ? game.WhiteMs : game.BlackMs;
-
-        return clockMs - thinkingMs;
-    }
-
-    private static void EndOnTime(Game game, bool whiteRanOut)
-    {
-        SetClock(game, whiteRanOut, 0);
-        End(game, whiteRanOut ? GameResult.BlackWins : GameResult.WhiteWins, Termination.Timeout);
-    }
-
-    private static void EndFromBoard(Game game, EndGameInfo endGame)
-    {
-        switch (endGame.EndgameType)
-        {
-            case EndgameType.Checkmate:
-                End(game, endGame.WonSide == PieceColor.White ? GameResult.WhiteWins : GameResult.BlackWins, Termination.Checkmate);
-                break;
-            case EndgameType.Stalemate:
-                End(game, GameResult.Draw, Termination.Stalemate);
-                break;
-            case EndgameType.Repetition:
-                End(game, GameResult.Draw, Termination.Repetition);
-                break;
-            case EndgameType.InsufficientMaterial:
-                End(game, GameResult.Draw, Termination.InsufficientMaterial);
-                break;
-        }
-    }
-
     private async Task PushGameEndedAsync(Game game)
     {
         var ended = new GameEndedDto(game.Id, game.Result!.Value, game.Termination!.Value);
 
         await _playHub.Clients.Users([game.WhiteUserId, game.BlackUserId]).SendAsync("GameEnded", ended);
-    }
-
-    private static void End(Game game, GameResult result, Termination termination)
-    {
-        game.Status = GameStatus.Finished;
-        game.Result = result;
-        game.Termination = termination;
-    }
-
-    private static void SetClock(Game game, bool white, long ms)
-    {
-        if (white)
-            game.WhiteMs = ms;
-        else
-            game.BlackMs = ms;
     }
 
     private static GameDto ToResponse(FinishedGame g) =>
