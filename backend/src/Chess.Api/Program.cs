@@ -6,6 +6,7 @@ using Chess.Api.Common;
 using Chess.Api.Features.Auth;
 using Chess.Api.Features.Challenges;
 using Chess.Api.Features.Games;
+using Chess.Api.Features.Reports;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using MongoDB.Driver;
@@ -21,6 +22,7 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 builder.Services.AddMongo(builder.Configuration);
 builder.Services.AddRedis(builder.Configuration);
+builder.Services.AddClickHouse(builder.Configuration);
 
 builder.Services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
 builder.Services.AddScoped<AuthService>();
@@ -43,6 +45,7 @@ var app = builder.Build();
 
 await AuthService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
 await GameService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
+await ReportTables.CreateAsync(app.Services.GetRequiredService<ClickHouseClient>());
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
