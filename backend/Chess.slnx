@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Chess.Api/Chess.Api.csproj" />
+    <Project Path="src/Chess.Import/Chess.Import.csproj" />
   </Folder>
 </Solution>
