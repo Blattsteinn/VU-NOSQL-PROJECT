@@ -16,7 +16,7 @@ export type RegisterRequest = {
 export type Color = 'white' | 'black'
 export type GameStatus = 'created' | 'playing' | 'finished' | 'aborted'
 export type GameResult = 'whiteWins' | 'blackWins' | 'draw'
-export type Termination = 'checkmate' | 'stalemate' | 'repetition' | 'insufficientMaterial' | 'timeout' | 'resignation'
+export type Termination = 'checkmate' | 'stalemate' | 'repetition' | 'insufficientMaterial' | 'timeout' | 'resignation' | 'agreement' | 'abandoned'
 
 export type Challenge = {
   id: string
@@ -36,7 +36,7 @@ export type Game = {
   id: string
   whiteUsername: string
   blackUsername: string
-  preset: 'classic'
+  preset: 'classic' | null
   status: GameStatus
   fen: string
   whiteMs: number

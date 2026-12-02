@@ -1,3 +1,4 @@
+using Chess.Api.Features.Reports;
 using Chess.Api.Infrastructure;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,11 +8,15 @@ namespace Chess.Import;
 
 public static class ImportTool
 {
-    private const string Usage = "Usage: dotnet run --project backend/src/Chess.Import -- puzzles <path to lichess_db_puzzle.csv> <count>";
+    private const string Usage = """
+        Usage:
+          dotnet run --project backend/src/Chess.Import -- puzzles <path to lichess_db_puzzle.csv> <count>
+          dotnet run --project backend/src/Chess.Import -- games <path to lichess .pgn> <count>
+        """;
 
     public static async Task<int> Main(string[] args)
     {
-        var argsAreValid = args.Length == 3 && args[0] == "puzzles" && int.TryParse(args[2], out _);
+        var argsAreValid = args.Length == 3 && (args[0] is "puzzles" or "games") && int.TryParse(args[2], out _);
         if (!argsAreValid)
         {
             Console.WriteLine(Usage);
@@ -24,12 +29,22 @@ public static class ImportTool
             .Build();
 
         // AddMongo from the API, so imported documents use the same conventions (camelCase fields)
-        var db = new ServiceCollection()
+        var services = new ServiceCollection()
             .AddMongo(config)
-            .BuildServiceProvider()
-            .GetRequiredService<IMongoDatabase>();
+            .AddClickHouse(config)
+            .BuildServiceProvider();
+        var db = services.GetRequiredService<IMongoDatabase>();
+        var clickHouse = services.GetRequiredService<ClickHouseClient>();
 
-        await PuzzleImport.RunAsync(db, args[1], int.Parse(args[2]));
+        var count = int.Parse(args[2]);
+        if (args[0] == "puzzles")
+            await PuzzleImport.RunAsync(db, args[1], count);
+        else
+        {
+            await ReportTables.CreateAsync(clickHouse);
+            await GameImport.RunAsync(db, clickHouse, args[1], count);
+        }
+
         return 0;
     }
 }

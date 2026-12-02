@@ -41,5 +41,7 @@ public enum Termination
     Repetition,
     InsufficientMaterial,
     Timeout,
-    Resignation
+    Resignation,
+    Agreement,
+    Abandoned
 }

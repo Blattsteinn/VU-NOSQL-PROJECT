@@ -11,9 +11,14 @@ public class FinishedGame
     public string WhiteUsername { get; set; } = null!;
     public string BlackUserId { get; set; } = null!;
     public string BlackUsername { get; set; } = null!;
-    public Preset Preset { get; set; }
+    public int? WhiteElo { get; set; }
+    public int? BlackElo { get; set; }
+    public Preset? Preset { get; set; }
+    public string Category { get; set; } = "classical";
     public GameResult Result { get; set; }
     public Termination Termination { get; set; }
+    public string? Eco { get; set; }
+    public string? Opening { get; set; }
     public List<string> Moves { get; set; } = [];
     public string Pgn { get; set; } = null!;
     public string Fen { get; set; } = null!;

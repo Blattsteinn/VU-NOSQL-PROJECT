@@ -17,6 +17,8 @@ const terminationText: Record<string, string> = {
   insufficientMaterial: 'insufficient material',
   timeout: 'timeout',
   resignation: 'resignation',
+  agreement: 'agreement',
+  abandoned: 'abandonment',
 }
 
 export function GamePage({ user, connection }: Props) {

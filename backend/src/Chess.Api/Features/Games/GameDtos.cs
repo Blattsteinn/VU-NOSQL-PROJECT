@@ -7,7 +7,7 @@ public record GameDto(
     string Id,
     string WhiteUsername,
     string BlackUsername,
-    Preset Preset,
+    Preset? Preset,
     GameStatus Status,
     string Fen,
     long WhiteMs,
