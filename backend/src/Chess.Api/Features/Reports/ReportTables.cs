@@ -63,19 +63,5 @@ public static class ReportTables
             ORDER BY (attempted_at, user_id)
             """);
 
-        // each event fills only the columns it has; the rest keep their defaults
-        await clickHouse.ExecuteAsync("""
-            CREATE TABLE IF NOT EXISTS user_events
-            (
-                event_type LowCardinality(String),
-                user_id    String,
-                birth_year UInt16 DEFAULT 0,
-                game_id    String DEFAULT '',
-                session_ms UInt64 DEFAULT 0,
-                at         DateTime64(3, 'UTC')
-            )
-            ENGINE = MergeTree
-            ORDER BY (event_type, at)
-            """);
     }
 }

@@ -30,21 +30,3 @@ public record PuzzleAttemptedEvent(
     bool Solved,
     long TimeMs,
     DateTime AttemptedAt);
-
-public record UserEvent(
-    UserEventType EventType,
-    string UserId,
-    DateTime At,
-    int BirthYear = 0,
-    string GameId = "",
-    long SessionMs = 0);
-
-public enum UserEventType
-{
-    Registration,
-    Login,
-    Logout,
-    ChallengeSent,
-    ChallengeAccepted,
-    GameStarted
-}

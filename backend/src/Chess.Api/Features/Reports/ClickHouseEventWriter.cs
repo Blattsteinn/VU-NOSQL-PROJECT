@@ -40,7 +40,6 @@ public class ClickHouseEventWriter : BackgroundService
         await WriteBatchAsync("games", _clickHouseEventQueue.TakeAllGamesFinished());
         await WriteBatchAsync("moves", _clickHouseEventQueue.TakeAllMovesPlayed());
         await WriteBatchAsync("puzzle_attempts", _clickHouseEventQueue.TakeAllPuzzlesAttempted());
-        await WriteBatchAsync("user_events", _clickHouseEventQueue.TakeAllUserEvents());
     }
 
     private async Task WriteBatchAsync<T>(string table, List<T> events)
