@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Link, Navigate, Route, Routes } from 'react-router-dom'
 import { getMe, logout, type User } from './api'
 import { useHubConnection } from './hooks/useHubConnection'
 import { LoginPage } from './LoginPage'
 import { HomePage } from './HomePage'
 import { GamePage } from './GamePage'
+import { PuzzlesPage } from './PuzzlesPage'
+import { PuzzlePage } from './PuzzlePage'
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -41,12 +43,18 @@ export default function App() {
   return (
     <>
       <header className="top-bar">
+        <nav className="nav">
+          <Link to="/">Play</Link>
+          <Link to="/puzzles">Puzzles</Link>
+        </nav>
         <span>Logged in as <strong>{user.username}</strong></span>
         <button onClick={handleLogout}>Log out</button>
       </header>
       <Routes>
         <Route path="/" element={<HomePage connection={connection} />} />
         <Route path="/games/:id" element={<GamePage user={user} connection={connection} />} />
+        <Route path="/puzzles" element={<PuzzlesPage />} />
+        <Route path="/puzzles/:id" element={<PuzzlePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

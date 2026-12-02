@@ -134,3 +134,22 @@ section h2 { margin-bottom: 8px; }
 .status { margin: 12px 0 0; text-align: center; font-weight: 600; }
 .game-actions { display: flex; justify-content: center; gap: 8px; }
 .board { width: 100%; }
+
+.nav { display: flex; gap: 12px; }
+.nav a { color: var(--accent); }
+
+.difficulties { display: flex; gap: 8px; }
+.difficulties button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+.difficulty-ratings { font-size: 0.8rem; opacity: 0.85; }
+
+.puzzle-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.solution { text-align: center; }
+.status-note { text-align: center; }

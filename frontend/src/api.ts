@@ -71,6 +71,30 @@ export type GameEnded = {
   termination: Termination
 }
 
+export type PuzzleDifficulty = 'easy' | 'medium' | 'hard'
+
+export type Puzzle = {
+  id: string
+  fen: string
+  opponentMove: string
+  rating: number
+  difficulty: PuzzleDifficulty
+  themes: string[]
+  playerMoveCount: number
+}
+
+export type PuzzleProgress = {
+  difficulty: PuzzleDifficulty
+  solved: number
+  total: number
+}
+
+export type PuzzleAttemptResult = {
+  status: 'continue' | 'solved' | 'wrong'
+  opponentMove: string | null
+  solution: string[] | null
+}
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -109,3 +133,11 @@ export const getCurrentGame = () => request<Game>('GET', '/games/current')
 export const makeMove = (id: string, uci: string) => request<Move>('POST', `/games/${id}/moves`, { uci })
 export const resignGame = (id: string) => request<void>('POST', `/games/${id}/resign`)
 export const abortGame = (id: string) => request<void>('POST', `/games/${id}/abort`)
+
+export const getNextPuzzle = (difficulty: PuzzleDifficulty) => request<Puzzle>('GET', `/puzzles/next?difficulty=${difficulty}`)
+export const getPuzzleProgress = () => request<PuzzleProgress[]>('GET', '/puzzles/progress')
+export const getPuzzle = (id: string) => request<Puzzle>('GET', `/puzzles/${id}`)
+export const attemptPuzzle = (id: string, moves: string[], wrongMoves: number, timeMs: number) =>
+  request<PuzzleAttemptResult>('POST', `/puzzles/${id}/attempts`, { moves, wrongMoves, timeMs })
+export const showPuzzleSolution = (id: string, wrongMoves: number, timeMs: number) =>
+  request<{ solution: string[] }>('POST', `/puzzles/${id}/solution`, { wrongMoves, timeMs })
