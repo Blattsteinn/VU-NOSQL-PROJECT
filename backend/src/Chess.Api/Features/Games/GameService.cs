@@ -1,5 +1,6 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Challenges;
+using Chess.Api.Features.Reports;
 using Microsoft.AspNetCore.SignalR;
 using MongoDB.Driver;
 using StackExchange.Redis;
@@ -15,12 +16,14 @@ public class GameService
     private readonly GameStore _gameStore;
     private readonly IHubContext<PlayHub> _playHub;
     private readonly IMongoCollection<FinishedGame> _games;
+    private readonly ClickHouseEventQueue _clickHouseEventQueue;
 
-    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub, IMongoDatabase db)
+    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub, IMongoDatabase db, ClickHouseEventQueue clickHouseEventQueue)
     {
         _gameStore = gameStore;
         _playHub = playHub;
         _games = db.GetCollection<FinishedGame>("games");
+        _clickHouseEventQueue = clickHouseEventQueue;
     }
 
     public static async Task CreateIndexesAsync(IMongoDatabase db)
@@ -115,6 +118,8 @@ public class GameService
                 throw new ApiException(409, "Illegal move");
 
             var ply = moves.Count + 1;
+            // white's first move counts from when the game was created
+            var thinkMs = (long)(now - (game.LastMoveAt ?? game.CreatedAt)).TotalMilliseconds;
             game.Fen = board.ToFen();
             game.LastMoveAt = now;
 
@@ -132,6 +137,8 @@ public class GameService
                 await SaveFinishedGameAsync(game, moves, uci);
             else
                 await _gameStore.SaveAfterMovingAsync(game, uci, deadlineMs);
+
+            _clickHouseEventQueue.Add(new MovePlayedEvent(game.Id, "platform", ply, uci, thinkMs, now));
 
             var san = board.ExecutedMoves.Last().San!;
             var move = new MoveDto(game.Id, uci, san, game.Fen, game.WhiteMs, game.BlackMs, ply, game.Status, game.Result, game.Termination);
@@ -266,6 +273,14 @@ public class GameService
 
         await _games.ReplaceOneAsync(g => g.Id == game.Id, finished, new ReplaceOptions { IsUpsert = true });
         await _gameStore.DeleteAsync(game);
+
+        _clickHouseEventQueue.Add(new GameFinishedEvent(
+            finished.Id, finished.Source, "classical",
+            finished.WhiteUserId, finished.BlackUserId, finished.WhiteUsername, finished.BlackUsername,
+            WhiteElo: null, BlackElo: null,
+            finished.Result, finished.Termination,
+            Eco: "", Opening: "",
+            moves.Count, finished.CreatedAt, finished.FinishedAt));
     }
 
     private async Task PushGameEndedAsync(Game game)
