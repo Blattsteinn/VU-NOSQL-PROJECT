@@ -1,4 +1,5 @@
 using Chess.Api.Features.Games;
+using Chess.Api.Features.Puzzles;
 
 namespace Chess.Api.Features.Reports;
 
@@ -25,7 +26,7 @@ public record MovePlayedEvent(string GameId, string Source, int Ply, string Uci,
 public record PuzzleAttemptedEvent(
     string UserId,
     string PuzzleId,
-    string Difficulty,
+    PuzzleDifficulty Difficulty,
     List<string> Themes,
     bool Solved,
     long TimeMs,

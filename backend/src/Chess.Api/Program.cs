@@ -6,6 +6,7 @@ using Chess.Api.Common;
 using Chess.Api.Features.Auth;
 using Chess.Api.Features.Challenges;
 using Chess.Api.Features.Games;
+using Chess.Api.Features.Puzzles;
 using Chess.Api.Features.Reports;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -30,6 +31,7 @@ builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<GameService>();
 builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<PuzzleService>();
 builder.Services.AddSingleton<GameStore>();
 builder.Services.AddHostedService<GameDeadlinesWorker>();
 builder.Services.AddSingleton<ClickHouseEventQueue>();
@@ -48,6 +50,7 @@ var app = builder.Build();
 
 await AuthService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
 await GameService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
+await PuzzleService.CreateIndexesAsync(app.Services.GetRequiredService<IMongoDatabase>());
 await ReportTables.CreateAsync(app.Services.GetRequiredService<ClickHouseClient>());
 
 app.UseExceptionHandler();
