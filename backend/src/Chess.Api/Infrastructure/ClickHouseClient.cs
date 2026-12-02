@@ -41,11 +41,30 @@ public class ClickHouseClient
         await PostAsync($"/?database={Uri.EscapeDataString(_database)}&date_time_input_format=best_effort", sql);
     }
 
-    private async Task PostAsync(string path, string sql)
+    // runs a SELECT and reads one JSON object per row; {name:Type} placeholders in the SQL are filled from parameters
+    public async Task<List<T>> QueryAsync<T>(string sql, Dictionary<string, string> parameters)
+    {
+        // 64-bit numbers such as count() come back as JSON numbers, not strings
+        var path = $"/?database={Uri.EscapeDataString(_database)}&output_format_json_quote_64bit_integers=0";
+        foreach (var (name, value) in parameters)
+            path += $"&param_{name}={Uri.EscapeDataString(value)}";
+
+        var body = await PostAsync(path, sql + "\nFORMAT JSONEachRow");
+
+        return body
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(row => JsonSerializer.Deserialize<T>(row, JsonOptions)!)
+            .ToList();
+    }
+
+    private async Task<string> PostAsync(string path, string sql)
     {
         using var response = await _http.PostAsync(path, new StringContent(sql));
+        var body = await response.Content.ReadAsStringAsync();
 
         if (!response.IsSuccessStatusCode)
-            throw new InvalidOperationException($"ClickHouse query failed: {await response.Content.ReadAsStringAsync()}");
+            throw new InvalidOperationException($"ClickHouse query failed: {body}");
+
+        return body;
     }
 }

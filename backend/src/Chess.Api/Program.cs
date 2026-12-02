@@ -29,6 +29,7 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddSingleton<SessionStore>();
 builder.Services.AddScoped<ChallengeService>();
 builder.Services.AddScoped<GameService>();
+builder.Services.AddScoped<ReportService>();
 builder.Services.AddSingleton<GameStore>();
 builder.Services.AddHostedService<GameDeadlinesWorker>();
 builder.Services.AddSingleton<ClickHouseEventQueue>();
