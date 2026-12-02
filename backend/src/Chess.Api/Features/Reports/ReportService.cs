@@ -144,7 +144,8 @@ public class ReportService
         var byDifficulty = await _clickHouseClient.QueryAsync<PuzzleSolveRateDto>($$"""
             SELECT difficulty AS name,
                    count() AS attempt_count,
-                   round(100 * avg(solved), 1) AS solved_percent
+                   round(100 * avg(solved), 1) AS solved_percent,
+                   round(avg(wrong_moves), 2) AS average_wrong_moves
             FROM puzzle_attempts
             WHERE {{periodFilter}}
             GROUP BY difficulty
@@ -154,7 +155,8 @@ public class ReportService
         var byTheme = await _clickHouseClient.QueryAsync<PuzzleSolveRateDto>($$"""
             SELECT arrayJoin(themes) AS name,
                    count() AS attempt_count,
-                   round(100 * avg(solved), 1) AS solved_percent
+                   round(100 * avg(solved), 1) AS solved_percent,
+                   round(avg(wrong_moves), 2) AS average_wrong_moves
             FROM puzzle_attempts
             WHERE {{periodFilter}}
             GROUP BY name

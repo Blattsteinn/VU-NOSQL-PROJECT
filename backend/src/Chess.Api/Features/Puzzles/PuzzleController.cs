@@ -20,6 +20,11 @@ public class PuzzleController : ControllerBase
     public async Task<ActionResult<PuzzleDto>> Next([FromQuery] PuzzleDifficulty difficulty)
         => Ok(await _puzzleService.GetNextAsync(User.GetUserId(), difficulty));
 
+    [Authorize]
+    [HttpGet("progress")]
+    public async Task<ActionResult<List<PuzzleProgressDto>>> Progress()
+        => Ok(await _puzzleService.GetProgressAsync(User.GetUserId()));
+
     [HttpGet("themes")]
     public async Task<ActionResult<List<string>>> Themes()
         => Ok(await _puzzleService.GetThemesAsync());
@@ -32,6 +37,11 @@ public class PuzzleController : ControllerBase
     [HttpPost("{id}/attempts")]
     public async Task<ActionResult<PuzzleAttemptResultDto>> Attempt(string id, PuzzleAttemptRequestDto req)
         => Ok(await _puzzleService.AttemptAsync(User.GetUserId(), id, req));
+
+    [Authorize]
+    [HttpPost("{id}/solution")]
+    public async Task<ActionResult<PuzzleSolutionDto>> ShowSolution(string id, ShowSolutionRequestDto req)
+        => Ok(await _puzzleService.ShowSolutionAsync(User.GetUserId(), id, req));
 
     [Authorize]
     [HttpGet("/api/v1/users/me/puzzle-history")]

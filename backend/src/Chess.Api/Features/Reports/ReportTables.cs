@@ -56,6 +56,7 @@ public static class ReportTables
                 difficulty   LowCardinality(String),
                 themes       Array(LowCardinality(String)),
                 solved       Bool,
+                wrong_moves  UInt16,
                 time_ms      UInt32,
                 attempted_at DateTime64(3, 'UTC')
             )

@@ -12,6 +12,7 @@ public class PuzzleAttempt
     public int PuzzleRating { get; set; }
     public List<string> Themes { get; set; } = [];
     public bool Solved { get; set; }
+    public int WrongMoves { get; set; }
     public long TimeMs { get; set; }
     public DateTime AttemptedAt { get; set; }
 }
@@ -27,5 +28,5 @@ public enum PuzzleAttemptStatus
 {
     Continue,
     Solved,
-    Failed
+    Wrong
 }

@@ -29,5 +29,6 @@ public record PuzzleAttemptedEvent(
     PuzzleDifficulty Difficulty,
     List<string> Themes,
     bool Solved,
+    int WrongMoves,
     long TimeMs,
     DateTime AttemptedAt);

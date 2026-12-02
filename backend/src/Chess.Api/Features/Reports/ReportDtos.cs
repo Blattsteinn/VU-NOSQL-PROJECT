@@ -22,6 +22,6 @@ public record GameLengthDto(string Category, long GameCount, double AverageMoves
 
 public record ThinkingTimeDto(string Category, string Phase, long MoveCount, double AverageThinkMs);
 
-public record PuzzleSolveRateDto(string Name, long AttemptCount, double SolvedPercent);
+public record PuzzleSolveRateDto(string Name, long AttemptCount, double SolvedPercent, double AverageWrongMoves);
 
 public record PuzzleSolveRatesDto(List<PuzzleSolveRateDto> ByDifficulty, List<PuzzleSolveRateDto> ByTheme);

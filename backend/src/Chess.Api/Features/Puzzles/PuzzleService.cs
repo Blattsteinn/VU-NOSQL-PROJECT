@@ -52,6 +52,27 @@ public class PuzzleService
         return ToResponse(puzzle);
     }
 
+    // how many puzzles of each difficulty the player has solved, out of all of them
+    public async Task<List<PuzzleProgressDto>> GetProgressAsync(string userId)
+    {
+        var solvedAttempts = await _attempts.Find(a => a.UserId == userId && a.Solved).ToListAsync();
+        var solvedPerDifficulty = solvedAttempts
+            .DistinctBy(a => a.PuzzleId)
+            .CountBy(a => DifficultyOf(a.PuzzleRating))
+            .ToDictionary();
+
+        var progress = new List<PuzzleProgressDto>();
+        foreach (var difficulty in Enum.GetValues<PuzzleDifficulty>())
+        {
+            var (minRating, maxRating) = RatingRange(difficulty);
+            var total = await _puzzles.CountDocumentsAsync(p => p.Rating >= minRating && p.Rating <= maxRating);
+
+            progress.Add(new PuzzleProgressDto(difficulty, solvedPerDifficulty.GetValueOrDefault(difficulty), total));
+        }
+
+        return progress;
+    }
+
     public async Task<PuzzleDto> GetAsync(string id)
     {
         var puzzle = await LoadAsync(id);
@@ -85,10 +106,23 @@ public class PuzzleService
         if (status == PuzzleAttemptStatus.Continue)
             return new PuzzleAttemptResultDto(status, opponentMove, null);
 
-        await SaveAttemptAsync(userId, puzzle, status == PuzzleAttemptStatus.Solved, req.TimeMs);
+        // a wrong move isn't saved: the player takes it back and tries again
+        if (status == PuzzleAttemptStatus.Wrong)
+            return new PuzzleAttemptResultDto(status, null, null);
 
-        var solution = puzzle.Moves.Skip(1).ToList();
-        return new PuzzleAttemptResultDto(status, null, solution);
+        await SaveAttemptAsync(userId, puzzle, solved: true, req.WrongMoves, req.TimeMs);
+
+        return new PuzzleAttemptResultDto(status, null, Solution(puzzle));
+    }
+
+    // giving up: the attempt is saved as not solved, so the puzzle can come up again
+    public async Task<PuzzleSolutionDto> ShowSolutionAsync(string userId, string id, ShowSolutionRequestDto req)
+    {
+        var puzzle = await LoadAsync(id);
+
+        await SaveAttemptAsync(userId, puzzle, solved: false, req.WrongMoves, req.TimeMs);
+
+        return new PuzzleSolutionDto(Solution(puzzle));
     }
 
     public async Task<PagedResult<PuzzleAttemptDto>> GetHistoryAsync(string userId, int page, int pageSize)
@@ -104,7 +138,7 @@ public class PuzzleService
             .ToListAsync();
 
         var items = attempts.Select(a => new PuzzleAttemptDto(
-            a.PuzzleId, a.PuzzleRating, DifficultyOf(a.PuzzleRating), a.Themes, a.Solved, a.TimeMs, a.AttemptedAt)).ToList();
+            a.PuzzleId, a.PuzzleRating, DifficultyOf(a.PuzzleRating), a.Themes, a.Solved, a.WrongMoves, a.TimeMs, a.AttemptedAt)).ToList();
 
         return new PagedResult<PuzzleAttemptDto>(items, page, pageSize, total);
     }
@@ -123,7 +157,7 @@ public class PuzzleService
             {
                 var givesCheckmate = GameRules.TryMove(board, playerMoves[i])
                                      && board.EndGame?.EndgameType == EndgameType.Checkmate;
-                return (givesCheckmate ? PuzzleAttemptStatus.Solved : PuzzleAttemptStatus.Failed, null);
+                return (givesCheckmate ? PuzzleAttemptStatus.Solved : PuzzleAttemptStatus.Wrong, null);
             }
 
             if (isLastPlayerMove)
@@ -137,7 +171,7 @@ public class PuzzleService
         return (PuzzleAttemptStatus.Continue, opponentReply);
     }
 
-    private async Task SaveAttemptAsync(string userId, Puzzle puzzle, bool solved, long timeMs)
+    private async Task SaveAttemptAsync(string userId, Puzzle puzzle, bool solved, int wrongMoves, long timeMs)
     {
         var attempt = new PuzzleAttempt
         {
@@ -146,6 +180,7 @@ public class PuzzleService
             PuzzleRating = puzzle.Rating,
             Themes = puzzle.Themes,
             Solved = solved,
+            WrongMoves = wrongMoves,
             TimeMs = timeMs,
             AttemptedAt = DateTime.UtcNow
         };
@@ -153,7 +188,7 @@ public class PuzzleService
         await _attempts.InsertOneAsync(attempt);
 
         _clickHouseEventQueue.Add(new PuzzleAttemptedEvent(
-            userId, puzzle.Id, DifficultyOf(puzzle.Rating), puzzle.Themes, solved, timeMs, attempt.AttemptedAt));
+            userId, puzzle.Id, DifficultyOf(puzzle.Rating), puzzle.Themes, solved, wrongMoves, timeMs, attempt.AttemptedAt));
     }
 
     private async Task<Puzzle> LoadAsync(string id) =>
@@ -161,6 +196,8 @@ public class PuzzleService
         ?? throw new ApiException(404, "Puzzle not found");
 
     private static int PlayerMoveCount(Puzzle puzzle) => puzzle.Moves.Count / 2;
+
+    private static List<string> Solution(Puzzle puzzle) => puzzle.Moves.Skip(1).ToList();
 
     public static PuzzleDifficulty DifficultyOf(int rating) => rating switch
     {
