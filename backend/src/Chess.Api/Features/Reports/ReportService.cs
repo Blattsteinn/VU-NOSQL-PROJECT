@@ -176,7 +176,7 @@ public class ReportService
             throw new ApiException(403, "Only admins can see this report");
     }
 
-    private static string PeriodFilter(string column, PeriodQueryDto period, Dictionary<string, string> parameters)
+    public static string PeriodFilter(string column, PeriodQueryDto period, Dictionary<string, string> parameters)
     {
         var conditions = new List<string> { "1" };
 
