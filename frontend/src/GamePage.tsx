@@ -4,21 +4,11 @@ import { Chessboard, type PieceDropHandlerArgs, type PieceHandlerArgs } from 're
 import type { Game, User } from './api'
 import { useGame } from './hooks/useGame'
 import { useNow } from './hooks/useNow'
+import { terminationText } from './terminationText'
 
 type Props = {
   user: User
   connection: HubConnection | null
-}
-
-const terminationText: Record<string, string> = {
-  checkmate: 'checkmate',
-  stalemate: 'stalemate',
-  repetition: 'threefold repetition',
-  insufficientMaterial: 'insufficient material',
-  timeout: 'timeout',
-  resignation: 'resignation',
-  agreement: 'agreement',
-  abandoned: 'abandonment',
 }
 
 export function GamePage({ user, connection }: Props) {

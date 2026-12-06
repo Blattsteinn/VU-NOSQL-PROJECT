@@ -95,6 +95,47 @@ export type PuzzleAttemptResult = {
   solution: string[] | null
 }
 
+export type PlayerResult = 'win' | 'draw' | 'loss'
+
+export type Profile = {
+  username: string
+  createdAt: string
+  wins: number
+  draws: number
+  losses: number
+}
+
+export type Paged<T> = {
+  items: T[]
+  page: number
+  pageSize: number
+  total: number
+}
+
+export type MatchHistoryItem = {
+  gameId: string
+  color: Color
+  opponentUsername: string
+  result: PlayerResult
+  termination: Termination
+  moveCount: number
+  opening: string | null
+  finishedAt: string
+}
+
+export type ResultCounts = {
+  gameCount: number
+  wins: number
+  draws: number
+  losses: number
+  scorePercent: number
+}
+
+export type PersonalStats = {
+  byColor: (ResultCounts & { color: Color })[]
+  openings: (ResultCounts & { openingFamily: string })[]
+}
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -141,3 +182,12 @@ export const attemptPuzzle = (id: string, moves: string[], wrongMoves: number, t
   request<PuzzleAttemptResult>('POST', `/puzzles/${id}/attempts`, { moves, wrongMoves, timeMs })
 export const showPuzzleSolution = (id: string, wrongMoves: number, timeMs: number) =>
   request<{ solution: string[] }>('POST', `/puzzles/${id}/solution`, { wrongMoves, timeMs })
+
+export const getProfile = (username: string) => request<Profile>('GET', `/users/${encodeURIComponent(username)}`)
+export const getPersonalStats = (username: string) => request<PersonalStats>('GET', `/users/${encodeURIComponent(username)}/stats`)
+export const getMatchHistory = (username: string, result: PlayerResult | null, color: Color | null, page: number) => {
+  const params = new URLSearchParams({ page: String(page), pageSize: '20' })
+  if (result) params.set('result', result)
+  if (color) params.set('color', color)
+  return request<Paged<MatchHistoryItem>>('GET', `/users/${encodeURIComponent(username)}/games?${params}`)
+}
