@@ -136,6 +136,64 @@ export type PersonalStats = {
   openings: (ResultCounts & { openingFamily: string })[]
 }
 
+export type Period = {
+  from: string
+  to: string
+}
+
+export type TerminationShare = {
+  category: string
+  termination: Termination
+  gameCount: number
+  percent: number
+}
+
+export type ColorScore = {
+  bandFrom: number
+  bandTo: number
+  gameCount: number
+  whiteWins: number
+  draws: number
+  blackWins: number
+  whiteScorePercent: number
+  blackScorePercent: number
+}
+
+export type OpeningStats = {
+  openingFamily: string
+  gameCount: number
+  whiteWins: number
+  draws: number
+  blackWins: number
+  whiteScorePercent: number
+}
+
+export type GameLength = {
+  category: string
+  gameCount: number
+  averageMoves: number
+  averageDurationSeconds: number
+}
+
+export type ThinkingTime = {
+  category: string
+  phase: 'opening' | 'middlegame' | 'endgame'
+  moveCount: number
+  averageThinkMs: number
+}
+
+export type PuzzleSolveRate = {
+  name: string
+  attemptCount: number
+  solvedPercent: number
+  averageWrongMoves: number
+}
+
+export type PuzzleSolveRates = {
+  byDifficulty: PuzzleSolveRate[]
+  byTheme: PuzzleSolveRate[]
+}
+
 type ProblemDetails = {
   title?: string
   detail?: string
@@ -191,3 +249,24 @@ export const getMatchHistory = (username: string, result: PlayerResult | null, c
   if (color) params.set('color', color)
   return request<Paged<MatchHistoryItem>>('GET', `/users/${encodeURIComponent(username)}/games?${params}`)
 }
+
+function analyticsPath(report: string, params: Record<string, string | number | null>) {
+  const query = new URLSearchParams()
+  for (const [name, value] of Object.entries(params)) {
+    if (value !== null && value !== '') query.set(name, String(value))
+  }
+  return `/analytics/${report}?${query}`
+}
+
+export const getTerminationReport = (period: Period) =>
+  request<TerminationShare[]>('GET', analyticsPath('terminations', period))
+export const getColorReport = (period: Period, bandSize: number) =>
+  request<ColorScore[]>('GET', analyticsPath('colors', { ...period, bandSize }))
+export const getOpeningReport = (period: Period, minRating: number | null, maxRating: number | null) =>
+  request<OpeningStats[]>('GET', analyticsPath('openings', { ...period, minRating, maxRating }))
+export const getGameLengthReport = (period: Period) =>
+  request<GameLength[]>('GET', analyticsPath('game-length', period))
+export const getThinkingTimeReport = (period: Period) =>
+  request<ThinkingTime[]>('GET', analyticsPath('thinking-time', period))
+export const getPuzzleReport = (period: Period) =>
+  request<PuzzleSolveRates>('GET', analyticsPath('puzzles', period))

@@ -8,6 +8,7 @@ import { GamePage } from './GamePage'
 import { PuzzlesPage } from './PuzzlesPage'
 import { PuzzlePage } from './PuzzlePage'
 import { ProfilePage } from './ProfilePage'
+import { ReportsPage } from './ReportsPage'
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null)
@@ -47,6 +48,7 @@ export default function App() {
         <nav className="nav">
           <Link to="/">Play</Link>
           <Link to="/puzzles">Puzzles</Link>
+          <Link to="/reports">Reports</Link>
           <Link to={`/users/${user.username}`}>Profile</Link>
         </nav>
         <span>Logged in as <strong>{user.username}</strong></span>
@@ -58,6 +60,7 @@ export default function App() {
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/puzzles/:id" element={<PuzzlePage />} />
         <Route path="/users/:username" element={<ProfilePage />} />
+        <Route path="/reports" element={<ReportsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

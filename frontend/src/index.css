@@ -177,3 +177,9 @@ section h2 { margin-bottom: 8px; }
 .result-win { color: var(--accent); }
 .result-loss { color: var(--error); }
 .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+.reports-page { max-width: 820px; }
+.report-filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.report .muted { margin-bottom: 8px; }
+.report > * + * { margin-top: 8px; }
+.reports-page .stats-table th:not(.numeric), .reports-page .stats-table td:not(.numeric) { text-align: left; }
