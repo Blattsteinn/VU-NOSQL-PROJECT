@@ -12,11 +12,12 @@ public static class ImportTool
         Usage:
           dotnet run --project backend/src/Chess.Import -- puzzles <path to lichess_db_puzzle.csv> <count>
           dotnet run --project backend/src/Chess.Import -- games <path to lichess .pgn> <count>
+          dotnet run --project backend/src/Chess.Import -- seed
         """;
 
     public static async Task<int> Main(string[] args)
     {
-        var argsAreValid = args.Length == 3 && (args[0] is "puzzles" or "games") && int.TryParse(args[2], out _);
+        var argsAreValid = (args.Length == 1 && args[0] == "seed") || args.Length == 3 && (args[0] is "puzzles" or "games") && int.TryParse(args[2], out _);
         if (!argsAreValid)
         {
             Console.WriteLine(Usage);
@@ -35,6 +36,13 @@ public static class ImportTool
             .BuildServiceProvider();
         var db = services.GetRequiredService<IMongoDatabase>();
         var clickHouse = services.GetRequiredService<ClickHouseClient>();
+
+        if (args[0] == "seed")
+        {
+            await ReportTables.CreateAsync(clickHouse);
+            await Seed.RunAsync(db, clickHouse);
+            return 0;
+        }
 
         var count = int.Parse(args[2]);
         if (args[0] == "puzzles")
