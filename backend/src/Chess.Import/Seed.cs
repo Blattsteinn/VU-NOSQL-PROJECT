@@ -178,7 +178,7 @@ public static class Seed
             Result = script.Result,
             Termination = script.Termination
         };
-        CheckEnding(script, board, game);
+        CheckEnding(script, board);
 
         var random = new Random(index);
         long[] clockMs = [ClassicMs, ClassicMs];
@@ -227,7 +227,7 @@ public static class Seed
         return new SeededGame(finished, moveEvents);
     }
 
-    private static void CheckEnding(Script script, ChessBoard board, Game game)
+    private static void CheckEnding(Script script, ChessBoard board)
     {
         var expected = new Game { Result = script.Result, Termination = script.Termination };
         var actual = new Game();
