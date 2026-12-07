@@ -12,4 +12,4 @@ public record LoginRequestDto(
     [Required] string Username,
     [Required] string Password);
 
-public record AuthSuccessDto(string Id, string Username, string Email, int BirthYear, DateTime CreatedAt);
+public record AuthSuccessDto(string Id, string Username, string Email, int BirthYear, string Role, DateTime CreatedAt);

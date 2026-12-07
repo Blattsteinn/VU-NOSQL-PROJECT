@@ -17,7 +17,7 @@ type Column<T> = {
   numeric?: boolean
 }
 
-export function ReportsPage() {
+export function ReportsPage({ isAdmin }: { isAdmin: boolean }) {
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const period = useMemo(() => ({ from, to }), [from, to])
@@ -37,11 +37,17 @@ export function ReportsPage() {
       </div>
 
       <OpeningsReport period={period} />
-      <TerminationsReport period={period} />
-      <ColorsReport period={period} />
-      <GameLengthReport period={period} />
-      <ThinkingTimeReport period={period} />
-      <PuzzlesReport period={period} />
+      {isAdmin ? (
+        <>
+          <TerminationsReport period={period} />
+          <ColorsReport period={period} />
+          <GameLengthReport period={period} />
+          <ThinkingTimeReport period={period} />
+          <PuzzlesReport period={period} />
+        </>
+      ) : (
+        <p>The other reports are only for admins.</p>
+      )}
     </main>
   )
 }

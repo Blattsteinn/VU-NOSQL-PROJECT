@@ -60,7 +60,7 @@ public class ProfileService
         if (user is null)
             throw new ApiException(404, "User not found");
 
-        return new AuthSuccessDto(user.Id, user.Username, user.Email, user.BirthYear, user.CreatedAt);
+        return new AuthSuccessDto(user.Id, user.Username, user.Email, user.BirthYear, user.Role, user.CreatedAt);
     }
 
     public async Task<PagedResult<MatchHistoryItemDto>> GetMatchHistoryAsync(

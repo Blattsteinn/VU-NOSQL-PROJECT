@@ -3,6 +3,7 @@ export type User = {
   username: string
   email: string
   birthYear: number
+  role: 'user' | 'admin'
   createdAt: string
 }
 

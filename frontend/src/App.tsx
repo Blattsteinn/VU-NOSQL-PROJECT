@@ -60,7 +60,7 @@ export default function App() {
         <Route path="/puzzles" element={<PuzzlesPage />} />
         <Route path="/puzzles/:id" element={<PuzzlePage />} />
         <Route path="/users/:username" element={<ProfilePage />} />
-        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/reports" element={<ReportsPage isAdmin={user.role === 'admin'} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </>

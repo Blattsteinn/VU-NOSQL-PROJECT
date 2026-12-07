@@ -78,5 +78,5 @@ public class AuthService
         return ToResponse(user);
     }
 
-    private static AuthSuccessDto ToResponse(User u) => new(u.Id, u.Username, u.Email, u.BirthYear, u.CreatedAt);
+    private static AuthSuccessDto ToResponse(User u) => new(u.Id, u.Username, u.Email, u.BirthYear, u.Role, u.CreatedAt);
 }
