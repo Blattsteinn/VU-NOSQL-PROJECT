@@ -12,12 +12,16 @@ public static class ImportTool
         Usage:
           dotnet run --project backend/src/Chess.Import -- puzzles <path to lichess_db_puzzle.csv> <count>
           dotnet run --project backend/src/Chess.Import -- games <path to lichess .pgn> <count>
+          dotnet run --project backend/src/Chess.Import -- openings <path to the folder with a.tsv to e.tsv>
           dotnet run --project backend/src/Chess.Import -- seed
         """;
 
     public static async Task<int> Main(string[] args)
     {
-        var argsAreValid = (args.Length == 1 && args[0] == "seed") || args.Length == 3 && (args[0] is "puzzles" or "games") && int.TryParse(args[2], out _);
+        var isSeed = args.Length == 1 && args[0] == "seed";
+        var isOpenings = args.Length == 2 && args[0] == "openings";
+        var isPuzzlesOrGames = args.Length == 3 && (args[0] is "puzzles" or "games") && int.TryParse(args[2], out _);
+        var argsAreValid = isSeed || isOpenings || isPuzzlesOrGames;
         if (!argsAreValid)
         {
             Console.WriteLine(Usage);
@@ -41,6 +45,12 @@ public static class ImportTool
         {
             await ReportTables.CreateAsync(clickHouse);
             await Seed.RunAsync(db, clickHouse);
+            return 0;
+        }
+
+        if (isOpenings)
+        {
+            await OpeningImport.RunAsync(db, args[1]);
             return 0;
         }
 
