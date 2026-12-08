@@ -1,10 +1,12 @@
 using Chess.Api.Features.Auth;
 using Chess.Api.Features.Challenges;
 using Chess.Api.Features.Games;
+using Chess.Api.Features.Openings;
 using Chess.Api.Features.Puzzles;
 using Chess.Api.Features.Reports;
 using Chess.Api.Infrastructure;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Logging.Abstractions;
 using MongoDB.Bson;
 using MongoDB.Driver;
 
@@ -98,11 +100,20 @@ public static class Seed
         var today = DateTime.UtcNow.Date;
         var seeded = Games.Select((g, i) => BuildGame(g, created[g.White], created[g.Black], today, i)).ToList();
 
+        var openingService = new OpeningService(db, NullLogger<OpeningService>.Instance);
+        foreach (var game in seeded.Select(s => s.Game))
+        {
+            var opening = await openingService.FindAsync(game.Moves);
+            game.Eco = opening?.Eco;
+            game.Opening = opening?.Name;
+        }
+
         await games.InsertManyAsync(seeded.Select(s => s.Game));
         await clickHouse.InsertRowsAsync("games", seeded.Select(s => ToGameFinishedEvent(s.Game)).ToList());
         await clickHouse.InsertRowsAsync("moves", seeded.SelectMany(s => s.Moves).ToList());
 
-        Console.WriteLine($"Done: {created.Count} users and {seeded.Count} games");
+        var gamesWithOpening = seeded.Count(s => s.Game.Opening is not null);
+        Console.WriteLine($"Done: {created.Count} users and {seeded.Count} games, {gamesWithOpening} with an opening");
         Console.WriteLine($"Log in as {string.Join(", ", Users.Select(u => u.Username))} with the password \"{Password}\" (alice is an admin)");
     }
 
@@ -250,6 +261,6 @@ public static class Seed
         g.WhiteUserId, g.BlackUserId, g.WhiteUsername, g.BlackUsername,
         WhiteElo: null, BlackElo: null,
         g.Result, g.Termination,
-        Eco: "", Opening: "",
+        g.Eco ?? "", g.Opening ?? "",
         g.Moves.Count, g.CreatedAt, g.FinishedAt);
 }

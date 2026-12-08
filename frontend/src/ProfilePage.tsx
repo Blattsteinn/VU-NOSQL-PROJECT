@@ -124,6 +124,7 @@ function MatchHistory({ username }: { username: string }) {
                 {' as '}{g.color}{' vs '}
                 <Link to={`/users/${g.opponentUsername}`}>{g.opponentUsername}</Link>
                 <span className="muted history-details">
+                  {g.opening && `${g.opening} · `}
                   {terminationText[g.termination]} · {g.moveCount} moves · {new Date(g.finishedAt).toLocaleDateString()}
                 </span>
               </span>

@@ -1,5 +1,6 @@
 using Chess.Api.Common;
 using Chess.Api.Features.Challenges;
+using Chess.Api.Features.Openings;
 using Chess.Api.Features.Reports;
 using Microsoft.AspNetCore.SignalR;
 using MongoDB.Driver;
@@ -17,13 +18,16 @@ public class GameService
     private readonly IHubContext<PlayHub> _playHub;
     private readonly IMongoCollection<FinishedGame> _games;
     private readonly ClickHouseEventQueue _clickHouseEventQueue;
+    private readonly OpeningService _openingService;
 
-    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub, IMongoDatabase db, ClickHouseEventQueue clickHouseEventQueue)
+    public GameService(GameStore gameStore, IHubContext<PlayHub> playHub, IMongoDatabase db, ClickHouseEventQueue clickHouseEventQueue,
+        OpeningService openingService)
     {
         _gameStore = gameStore;
         _playHub = playHub;
         _games = db.GetCollection<FinishedGame>("games");
         _clickHouseEventQueue = clickHouseEventQueue;
+        _openingService = openingService;
     }
 
     public static async Task CreateIndexesAsync(IMongoDatabase db)
@@ -251,6 +255,7 @@ public class GameService
     private async Task SaveFinishedGameAsync(Game game, List<string> movesBefore, string? lastUci)
     {
         List<string> moves = lastUci is null ? movesBefore : [.. movesBefore, lastUci];
+        var opening = await _openingService.FindAsync(moves);
 
         var finished = new FinishedGame
         {
@@ -262,6 +267,8 @@ public class GameService
             Preset = game.Preset,
             Result = game.Result!.Value,
             Termination = game.Termination!.Value,
+            Eco = opening?.Eco,
+            Opening = opening?.Name,
             Moves = moves,
             Pgn = GameRules.BuildPgn(game, moves),
             Fen = game.Fen,
@@ -279,7 +286,7 @@ public class GameService
             finished.WhiteUserId, finished.BlackUserId, finished.WhiteUsername, finished.BlackUsername,
             WhiteElo: null, BlackElo: null,
             finished.Result, finished.Termination,
-            Eco: "", Opening: "",
+            finished.Eco ?? "", finished.Opening ?? "",
             moves.Count, finished.CreatedAt, finished.FinishedAt));
     }
 
